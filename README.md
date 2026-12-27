@@ -23,6 +23,10 @@ These write the HTML pages to `src/pages/{zk,blog}` and the lists and tags to `s
 
 Notes tagged `unfinished` and Syncthing conflict copies are not published. If a note was published and is later tagged `unfinished`, its page is removed the next time you publish. This repository is public, so anything committed here is public too, including in its history.
 
+## Note network
+
+The Zettelkasten page can show notes as a list or as a network (`/zkmap.html#network`). `src/lib/zkGraph.ts` builds the network from the links in the published pages each time the site is built, so there is nothing extra to run. It is drawn by `src/components/ZKGraph.tsx`.
+
 ## Update the C.V.
 
 - Details: edit `src/assetts/cv.json`, including the `date` in the header.

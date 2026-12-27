@@ -1,10 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import List from '../components/ZKList.jsx';
+import ZKExplorer from '../components/ZKExplorer';
+import { getZKGraph } from '../lib/zkGraph';
+
+const graph = getZKGraph();
 ---
 
-<Layout title="ZK Map">
-    <div class="flex justify-center">
-	<List client:load />
-    </div>
+<Layout title="Zettelkasten" description="The Zettelkasten of Jahan C. Penny-Dimri, as a list or a network of linked notes.">
+    <ZKExplorer client:load graph={graph} />
 </Layout>
