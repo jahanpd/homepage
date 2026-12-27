@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 import react from '@astrojs/react';
 
+import { redirectOldEssays } from './src/lib/redirects.mjs';
+
 // https://astro.build/config
 export default defineConfig({
   build: {
@@ -20,5 +22,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   },
 
-  integrations: [react()],
+  integrations: [react(), redirectOldEssays()],
+
+  redirects: { '/blogmap': '/essays.html' },
 });

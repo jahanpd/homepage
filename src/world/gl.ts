@@ -4,6 +4,7 @@
  * ordered dither, drawn at about one pixel per CSS pixel, to match the grain of the icon.
  */
 import { boxMesh, skinPixels, SKIN_COLORS } from "./box"
+import { FLESH, type Flesh } from "./flesh"
 
 const C45 = Math.SQRT1_2, ELEVATION = 40 * Math.PI / 180
 const SIN = Math.sin(ELEVATION), COS = Math.cos(ELEVATION)
@@ -103,9 +104,36 @@ const POOL_VS = `
 in vec2 aQ; in vec4 iP; in vec4 iQ; out vec2 vP; flat out vec4 vA; flat out vec4 vB; ${PROJECT}
 void main(){ vP=aQ*iP.z; vA=iP; vB=iQ; gl_Position=project(vec3(iP.x+vP.x,0.,iP.y+vP.y)); gl_Position.z=.999; }`
 const POOL_FS = `
-in vec2 vP; flat in vec4 vA; flat in vec4 vB; out vec4 o; ${DITHER}
-void main(){ float r=length(vP), t=threshold(); if((1.-smoothstep(vA.z-vA.w,vA.z,r))*vB.y<t) discard;
+in vec2 vP; flat in vec4 vA; flat in vec4 vB; uniform vec2 uFrame; out vec4 o; ${DITHER}
+void main(){ float r=length(vP), t=threshold();
+  if(uFrame.x>0. && 1.-smoothstep(.62,1.,length(gl_FragCoord.xy/uFrame*2.-1.))<t) discard;
+  if((1.-smoothstep(vA.z-vA.w,vA.z,r))*vB.y<t) discard;
   o=tone(vB.z+vB.w*sin(r*1.35),int(vB.x)); }`
+
+// The creature. Each piece is a flat square with a sphere worked out on it pixel by pixel, depth
+// included, so overlapping pieces melt together. The same sums as the one hiding in the icon.
+const FLESH_VS = `
+in vec2 aQ; in vec4 iP; in vec4 iQ; in vec4 iR; out vec2 vP; flat out vec4 vA; flat out vec4 vB; flat out vec4 vC; ${PROJECT}
+void main(){ float px=iP.w*uIso.x*1.41421356; vP=vec2(aQ.x,-aQ.y)*(1.+1./max(px,1.)); vA=iQ; vB=iR;
+  vC=vec4((iP.x+iP.z)*.5417+iP.y*.6428, iP.w, px, 0.);
+  gl_Position=project(iP.xyz); gl_Position.xy+=vec2(vP.x,-vP.y)*px*uCam.zw; }`
+const FLESH_FS = `
+in vec2 vP; flat in vec4 vA; flat in vec4 vB; flat in vec4 vC; uniform vec3 uFlesh[${Object.keys(FLESH).length * 5}]; out vec4 o; ${DITHER}
+void flesh(int ramp, float level){ o=vec4(uFlesh[ramp*5+clamp(int(floor(level*4.+threshold())),0,4)],1.); }
+void main(){
+  float rr=dot(vP,vP); if(rr>1.) discard;
+  float nz=sqrt(1.-rr); gl_FragDepth=.5-.5*(vC.x+nz*vC.y)*uIso.w;
+  vec2 q=floor(vP*vC.z+.5); float grain=fract(sin(q.x*12.99+q.y*78.23)*43758.5)-.5;
+  if(vB.x<0.){ flesh(int(vA.x), .17+max(0.,-vP.x*.42-vP.y*.62+nz*.66)*.8+grain*.13-vA.y); return; }
+  // An eye: mostly lid, a warm iris, one point of light.
+  vec2 gaze=vA.zw*vec2(.42,.36), off=vP-gaze; float bow=vP.x*vP.x*.5, upper=mix(1.,-.62,vB.x), lower=mix(1.,.86,vB.x);
+  float light=.2+max(0.,-vP.x*.3-vP.y*.35+nz*.75)*.7-vA.y;
+  if(vP.y<upper+bow || vP.y>lower-bow*.6){ flesh(0, light+vB.z+grain*.12); return; }
+  float far=length(off), under=clamp(1.-(vP.y-upper-bow)*2.4,0.,1.)*.3;
+  if(length(off+vec2(.2,.22))<max(1.15/vC.z,.1)) o=vec4(uFlesh[19],1.);
+  else if(far<.24+vB.y*.1) o=vec4(uFlesh[25],1.);
+  else if(far<.6) flesh(4, light-under-(.6-far)*.3+off.y*.35+.26);
+  else flesh(3, light-under-.04); }`
 
 function cubeMesh() {
 	const pos: number[] = [], nor: number[] = []
@@ -134,6 +162,7 @@ function ballMesh(around = 14, down = 9) {
 	return { pos, nor: pos }
 }
 
+const clamp = (n: number) => Math.min(1, Math.max(-1, n))
 const RAMPS: Record<string, string[]> = SKIN_COLORS
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 function ramp(hex: string): number[] {
@@ -142,7 +171,7 @@ function ramp(hex: string): number[] {
 	return [...towards([14, 6, 44], 0.5), ...towards([14, 6, 44], 0.2), ...base, 255, ...towards([255, 246, 226], 0.4)]
 }
 
-const FLOATS = 15, POOL_FLOATS = 8, MAX_COLORS = 96
+const FLOATS = 15, POOL_FLOATS = 8, FLESH_FLOATS = 12, MAX_COLORS = 96
 
 export type Renderer = ReturnType<typeof createRenderer> & {}
 
@@ -160,14 +189,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 	// The box's skin refers to the first few rows by number.
 	Object.keys(SKIN_COLORS).forEach(color)
 
-	const cubes: number[] = [], balls: number[] = [], pools: number[] = []
+	const cubes: number[] = [], balls: number[] = [], pools: number[] = [], lumps: number[] = []
+	const fleshNames = Object.keys(FLESH), fleshTones = new Float32Array(Object.values(FLESH).flat().flatMap(hex => rgb(hex).map(v => v / 255)))
 	const parts = new Float32Array(128)
 	let hasBox = false, closed = 1
 	let width = 1, height = 1, grain = 1
 
 	type Program = { program: WebGLProgram, at: Record<string, WebGLUniformLocation | null> }
 	type Mesh = { vao: WebGLVertexArrayObject, buffer: WebGLBuffer, vertices: number }
-	let solid: Program, box: Program, pool: Program, cube: Mesh, ball: Mesh, quad: Mesh, boxVao: WebGLVertexArrayObject, boxIndices = 0
+	let solid: Program, box: Program, pool: Program, flesh: Program, cube: Mesh, ball: Mesh, quad: Mesh, lump: Mesh, boxVao: WebGLVertexArrayObject, boxIndices = 0
 	let rampTexture: WebGLTexture
 
 	const compile = (vs: string, fs: string): Program => {
@@ -219,11 +249,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 	}
 	/** Everything on the GPU is made here, so a lost context is restored by calling it again. */
 	const init = () => {
-		solid = compile(SOLID_VS, SOLID_FS); box = compile(BOX_VS, BOX_FS); pool = compile(POOL_VS, POOL_FS)
+		solid = compile(SOLID_VS, SOLID_FS); box = compile(BOX_VS, BOX_FS); pool = compile(POOL_VS, POOL_FS); flesh = compile(FLESH_VS, FLESH_FS)
 		cube = mesh(cubeMesh()); ball = mesh(ballMesh())
 		const vao = vertexArray()
 		attributes(pool, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2, [["aQ", 2, 0]])
 		quad = { vao, buffer: attributes(pool, null, POOL_FLOATS, [["iP", 4, 0], ["iQ", 4, 4]], 1), vertices: 4 }
+		const lumpVao = vertexArray()
+		attributes(flesh, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2, [["aQ", 2, 0]])
+		lump = { vao: lumpVao, buffer: attributes(flesh, null, FLESH_FLOATS, [["iP", 4, 0], ["iQ", 4, 4], ["iR", 4, 8]], 1), vertices: 4 }
 		const skin = boxMesh()
 		boxVao = vertexArray(); boxIndices = skin.index.length
 		attributes(box, skin.verts, 9, [["aPos", 3, 0], ["aNor", 3, 3], ["aUv", 3, 6]])
@@ -259,6 +292,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 		cube: (m: M, hex: string, light = 0) => push(cubes, m, hex, light, 0),
 		/** `line` is the thickness of the dark outline, in units. */
 		ball: (m: M, hex: string, light = 0, line = 0) => push(balls, m, hex, light, line),
+		/** One lump of creature. It keeps the size of `m`, but not its stretch. */
+		flesh: ({ m }: M, radius: number, ramp: Flesh = "skin", dark = 0) => { lumps.push(m[9], m[10], m[11], radius * Math.hypot(m[0], m[1], m[2]), fleshNames.indexOf(ramp), dark, 0, 0, -1, 0, 0, 0) },
+		/** One of its eyes. `lid` is how much darker the skin around it is. */
+		eye: ({ m }: M, radius: number, { x = 0, y = 0, open = 1, wide = 0, lid = -0.04, dark = 0 } = {}) => { lumps.push(m[9], m[10], m[11], radius * Math.hypot(m[0], m[1], m[2]), 0, dark, clamp(x), clamp(y), Math.max(0, open), wide, lid, 0) },
 		pool: (x: number, z: number, radius: number, soft: number, hex: string, { alpha = 1, light = 0.66, rings = 0 } = {}) => {
 			if (radius > 0.01) pools.push(x, z, radius, Math.min(soft, radius), color(hex), alpha, light, rings)
 		},
@@ -268,8 +305,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 			closed = closedness
 			pieces.forEach(({ m }, i) => parts.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, m[9], m[10], m[11], 1], i * 16))
 		},
-		/** Draw everything asked for since the last call. */
-		draw(camera: Camera) {
+		/** Draw everything asked for since the last call. `framed` fades the ground out before the canvas ends. */
+		draw(camera: Camera, framed = false) {
 			const k = camera.scale / grain
 			const iso = [k * C45, k * C45 * SIN, k * COS, 1 / 160] as const
 			// Snap to whole pixels, and move the dither pattern with the page, so nothing shimmers as it slides.
@@ -299,7 +336,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 					gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
 				}
 				if (pools.length) {
-					use(pool)
+					gl.uniform2f(use(pool).uFrame, framed ? width : 0, height)
 					gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST)
 					fill(quad, pools)
 					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pools.length / POOL_FLOATS)
@@ -325,8 +362,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 					gl.drawArraysInstanced(gl.TRIANGLES, 0, ball.vertices, balls.length / FLOATS)
 					gl.cullFace(gl.BACK)
 				}
+				if (lumps.length) {
+					gl.uniform3fv(use(flesh).uFlesh, fleshTones)
+					gl.disable(gl.CULL_FACE)
+					fill(lump, lumps)
+					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lumps.length / FLESH_FLOATS)
+					gl.enable(gl.CULL_FACE)
+				}
 			}
-			cubes.length = balls.length = pools.length = 0
+			cubes.length = balls.length = pools.length = lumps.length = 0
 			hasBox = false
 		},
 	}

@@ -1,0 +1,41 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getEssays, longDate } from '../lib/essays';
+import '../essays/essays.css';
+
+const essays = getEssays();
+---
+
+<Layout title="Essays" description="Essays by Jahan C. Penny-Dimri.">
+	<main class="essays">
+		<header>
+			<h1>Essays</h1>
+			<p class="essay-meta">Things I think, at more length.</p>
+		</header>
+		{essays.map(({ slug, title, href, date, minutes, opening, shape }) => (
+			<article>
+				<div class="figure" data-slug={slug} data-shape={JSON.stringify(shape)} aria-hidden="true"><canvas></canvas></div>
+				<div>
+					<h2><a href={href}>{title}</a></h2>
+					<p class="quote">{opening}</p>
+					<p class="essay-meta">{longDate(date)} · {minutes} min</p>
+				</div>
+			</article>
+		))}
+	</main>
+	<noscript><style is:inline>.figure { display: none; }</style></noscript>
+</Layout>
+
+<script>
+	import { startFigure } from '../essays/figures';
+
+	for (const holder of document.querySelectorAll<HTMLElement>('.figure')) {
+		// Unread at the bottom of the window, finished by the time it reaches the top.
+		startFigure(holder, () => {
+			const box = holder.getBoundingClientRect(), room = innerHeight - box.height * 0.5;
+			const first = box.top + scrollY < innerHeight * 0.6;
+			// The first is in view from the start, so it's already on its way.
+			return first ? 0.4 + 0.6 * scrollY / (box.top + scrollY + box.height * 0.6) : 1 - (box.top + box.height * 0.2) / room;
+		});
+	}
+</script>

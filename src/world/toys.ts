@@ -3,9 +3,9 @@
  * the thing itself, tapping it, or using its button, which is also how the keyboard does it.
  */
 import { M, flatten, type Flat, type Point, type Renderer } from "./gl"
+import { drawHand, drawPeek, limb } from "./creature"
+import { INK, GOLD, CREAM, STEEL, clamp, mix, smooth, ease, faced, drawRod, drawTube, drawEye } from "./draw"
 import type { Project } from "./projects"
-
-export const INK = "#1c134f", ORANGE = "#f36c19", GOLD = "#ffc94a", CREAM = "#fff6e6", STEEL = "#b9c6da"
 
 export type ToyData = {
 	/** Real notes and the links between them, for the beads. */
@@ -52,11 +52,6 @@ export type Toy = {
 /** Lets the chest tell the world which drawer is open. */
 export type Host = { say: Say, buzz: () => void, show: (id: string | null) => void }
 
-export const clamp = (n: number, low = 0, high = 1) => Math.min(high, Math.max(low, n))
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-export const smooth = (t: number) => t * t * (3 - 2 * t)
-/** Move towards something at a rate that doesn't depend on the frame rate. */
-export const ease = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt)
 const spring = (s: { at: number, speed: number }, to: number, dt: number, stiff = 160, damp = 15) => {
 	s.speed += ((to - s.at) * stiff - s.speed * damp) * dt
 	s.at += s.speed * dt
@@ -65,26 +60,6 @@ const spring = (s: { at: number, speed: number }, to: number, dt: number, stiff 
 /** Same convention as `flatten`, but y up, to compare with the pointer. */
 const seen = (x: number, y: number, z: number): Flat => { const p = flatten(x, y, z); return { x: p.x, y: -p.y } }
 const near = (a: Flat, b: Flat) => Math.hypot(a.x - b.x, a.y - b.y)
-/** Turns to face whoever is looking. */
-export const faced = (m: M) => m.ry(Math.PI / 4)
-
-export function drawRod(g: Renderer, m: M, a: Point, b: Point, width: number, hex: string, light = 0) {
-	const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, flat = Math.hypot(x, z)
-	g.cube(m.t((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).ry(Math.atan2(x, z)).rx(-Math.atan2(y, flat)).s(width, width, Math.hypot(flat, y)), hex, light)
-}
-/** Beads along a bent line from a to b, bulging through c. */
-export function drawTube(g: Renderer, m: M, a: Point, c: Point, b: Point, from: number, to: number, hex: string, { line = 0.07, count = 12, light = 0 } = {}) {
-	for (let i = 0; i <= count; i++) {
-		const t = i / count, u = 1 - t
-		g.ball(m.t(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z).s(mix(from, to, t)), hex, light, line)
-	}
-}
-export function drawEye(g: Renderer, m: M, radius: number, look: Flat, open = 1, wide = 1) {
-	if (open < 0.2) return g.ball(m.s(radius * 0.9, radius * 0.12, radius * 0.7), INK)
-	g.ball(m.s(radius, radius * open, radius * 0.7), CREAM, 0.35, 0.05)
-	g.ball(m.t(look.x * radius * 0.4, look.y * radius * 0.4 * open, radius * 0.55).s(radius * 0.5 * wide, radius * 0.5 * wide * open, radius * 0.3), INK, -0.1)
-}
-
 /** The two halves every box is made of, drawn like the icon. The lid goes wherever `lid` puts it. */
 export function drawBox(g: Renderer, m: M, size: number, [main, pale, accent]: string[], { lid = m, open = 0, hollow = true, eyes = 0, look = { x: 0, y: 0 } as Flat } = {}) {
 	const base = size * 0.38, gap = size * 0.24, top = size * 0.38, wall = size * 0.12
@@ -100,7 +75,7 @@ export function drawBox(g: Renderer, m: M, size: number, [main, pale, accent]: s
 	const slots: [number, number, number, number][] = [[-0.06, 0.26, 0.15, 0.3], [0.26, -0.06, 0.3, 0.15]]
 	for (const [x, z, w, d] of slots) {
 		g.cube(l.t(x * size, top + 0.03, z * size).s(w * size, 0.06, d * size), INK, -0.3)
-		if (eyes > 0.2) drawEye(g, faced(l.t(x * size, top + 0.05, z * size)).rx(-0.85), size * 0.105, look, eyes)
+		if (eyes > 0.2) drawPeek(g, l.t(x * size, top + 0.02, z * size), size * 0.115, look, eyes)
 	}
 	return base
 }
@@ -272,7 +247,7 @@ function chest({ say, buzz, show }: Host, { colors: [main, pale, ink] }: Project
 			g.cube(m.t(0, top + 0.02, 0).s(size * 0.84, 0.05, size * 0.84), ink, -0.1)
 			g.cube(m.t(0, top + 0.05, 0).s(size * 0.68, 0.05, size * 0.68), GOLD)
 			const lookAt = { x: open == "broomhilda" ? -0.8 : open == "debakey" ? 0.8 : 0, y: -0.4 }
-			for (const side of [-1, 1]) drawEye(g, faced(m.t(0, top + 0.12, 0)).t(side * size * 0.17, 0, 0.1).rx(-0.8), size * 0.13, lookAt, time % 4.3 < 0.13 ? 0.15 : 1)
+			for (const side of [-1, 1]) drawPeek(g, faced(m.t(0, top + 0.06, 0)).t(side * size * 0.17, 0, 0.1), size * 0.14, lookAt, time % 4.3 < 0.13 ? 0.15 : 1)
 
 			// Left: Broomhilda. A brick, a vine, and a note you can't take.
 			const a = m.t(0, deep / 2, size / 2 + l)
@@ -324,10 +299,10 @@ function chest({ say, buzz, show }: Host, { colors: [main, pale, ink] }: Project
 				const tip = { x: mix(home.x, grab.x, reach), y: mix(home.y, grab.y, reach) + Math.sin(reach * Math.PI) * 0.7, z: grab.z }
 				const taken = theft > 0.95
 				if (!snatched) drawForceps(g, taken ? b.t(tip.x, tip.y + 0.12, tip.z).ry(-1.2) : tray.t(0, 0.14, size * 0.06).ry(-Math.PI / 2).s(1.05), 0.2)
-				if (reach > 0.02) {
-					drawTube(g, b, home, { x: (home.x + tip.x) / 2, y: tip.y + 0.6, z: tip.z }, tip, 0.3, 0.22, ORANGE, { count: 9 })
-					g.ball(b.t(tip.x, tip.y, tip.z).s(0.32), ORANGE, 0, 0.07)
-					for (const f of [-1, 0, 1]) g.ball(b.t(tip.x + 0.2, tip.y - 0.05, tip.z + f * 0.22).s(0.15), GOLD, 0, 0.07)
+				if (reach > 0.12) {
+					const middle = (home.x + tip.x) / 2
+					limb(g, b, [[home.x, home.y, home.z], [middle, tip.y + 0.6 * reach, tip.z], [middle, tip.y + 0.6 * reach, tip.z], [tip.x, tip.y, tip.z]], 0.24, 0.17, { count: 30, tip: 2, dark: t => 0.4 * (1 - t) })
+					drawHand(g, b.t(tip.x, tip.y, tip.z).ry(Math.PI / 2).rx(1.35).s(0.72), { grip: taken ? 1 : 0.35 })
 				}
 			}
 			g.cube(b.s(0.18, deep * 0.82, size * 0.9), GOLD)
@@ -524,40 +499,9 @@ function papers({ buzz, say }: Host, { colors }: Project, { papers }: ToyData): 
 	}
 }
 
-/** ICU length of stay: beds, days, and a line you can move. No numbers, because these ones aren't real. */
-function beds({ buzz, say }: Host, { colors }: Project): Toy {
-	const days = [3, 6, 2, 5, 4], line = { at: 0.9, speed: 0 }
-	let level = 0.55
-	return {
-		verb: () => "Move the line",
-		act: () => { level = level > 0.75 ? 0.25 : level + 0.2; buzz(); say("Blocks are for show. The dashboard has the real ones.") },
-		press: () => buzz(),
-		draw({ g, m, size, dt, open, pointer, held, focus }) {
-			const base = drawBox(g, m, size, colors, { open, lid: lidAway(m, size, open) })
-			if (open < 0.1) return
-			if (held && focus) level = clamp((pointer.y - base) / (size * 1.25))
-			const at = spring(line, level, dt, 200, 20), k = smooth(clamp(open)), unit = size * 0.2, high = at * unit * 6.4
-			days.forEach((count, i) => {
-				const x = (i - 2) * size * 0.165
-				const bed = m.t(x, base, 0)
-				g.cube(bed.t(0, 0.12, 0).s(size * 0.13, 0.12, size * 0.6), "#ffffff", 0.1)
-				g.cube(bed.t(0, 0.24, -size * 0.22).s(size * 0.1, 0.12, size * 0.12), colors[1])
-				for (let d = 0; d < count; d++) {
-					const y = (0.24 + d * unit) * k
-					g.cube(bed.t(0, y + unit / 2, size * 0.08).s(size * 0.12, unit * 0.88 * k, size * 0.3), y + unit * 0.5 > high ? colors[2] : "#9fb0f0", 0.05)
-				}
-			})
-			const bar = m.t(0, base + 0.2 + high, size * 0.32)
-			g.cube(bar.s(size * 1.05, 0.1, 0.1), INK)
-			for (const side of [-1, 1]) g.ball(bar.t(side * size * 0.54, 0, 0).s(0.2), GOLD, 0, 0.06)
-			return held ? bar.t(size * 0.54, 0, 0.2).at() : undefined
-		},
-	}
-}
-
 function plain(_: Host, { colors }: Project): Toy {
 	return { verb: () => "", act() {}, draw({ g, m, size, open }) { drawBox(g, m, size, colors, { open, lid: lidAway(m, size, open) }) } }
 }
 
-const TOYS = { heavy, drawers, chest, artery, beads, sheet, papers, beds }
+const TOYS = { heavy, drawers, chest, artery, beads, sheet, papers }
 export const makeToy = (project: Project, host: Host, data: ToyData): Toy => (project.toy ? TOYS[project.toy] : plain)(host, project, data)

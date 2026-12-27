@@ -19,11 +19,20 @@ npm run build    # output in dist/
 The page starts as the icon, with something living in it. Clicking opens the box into a small world with one box per project. Everything is in `src/world/`:
 
 - `projects.ts`: **the only file to edit to add or change a project.** One entry makes the box, its card and its line in the plain list. `big` makes it larger, `parent` nests it under another project in the list, and `toy` picks what happens when it opens (leave it out for a simple lid). The first entries sit nearest the start.
-- `landing.ts`: the creature before the click, drawn from the icon's own pixels.
+- `landing.ts`: the creature before the click, drawn in the icon's own colours. It opens with a pair of forceps falling out and being stolen back, then `ACTS` lists the smaller things it does.
+- `creature.ts`: the same creature once the box is open, and in the essay figures. Its colours are in `flesh.ts`, shared with `landing.ts`.
 - `start.ts`: loads the world and ties each step to the browser's history. `/#sig` and the other ids link straight to a project.
 - `world.ts`: the opening, camera, arm and controls. `toys.ts`: what each box does. `gl.ts` and `box.ts`: a small WebGL renderer and the icon in 3D. No 3D library.
 
 A nested project only gets its own drawer if the chest in `toys.ts` has one for it. Without JavaScript or WebGL, the page is the icon and the list.
+
+Opening the box also takes the top bar: `world.ts` cuts it into tiles over the real one, and matches its links to boxes by address.
+
+## Essays
+
+Essays are written and published from Emacs like notes (below). `src/lib/essays.ts` reads the published pages and `/essays.html` and `/essays/<title>.html` present them. Old `/blogmap.html` and `/blog/…` addresses redirect.
+
+To add or change one, run `M-x publish-blog` in Emacs, then commit and push. Nothing is set up by hand for any essay: its address, date, reading time, opening lines and figure are all worked out from the published page each time the site is built. The figure is a town made from its paragraphs and sentences (`src/essays/figures.ts`).
 
 ## Publish notes
 
@@ -38,7 +47,7 @@ Notes tagged `unfinished` and Syncthing conflict copies are not published. If a 
 
 ## Note network
 
-The Zettelkasten page can show notes as a list or as a network (`/zkmap.html#network`). `src/lib/zkGraph.ts` builds the network from the links in the published pages each time the site is built, so there is nothing extra to run. It is drawn by `src/components/ZKGraph.tsx`.
+The Zettelkasten page opens on a network of the notes, and can show them as a list instead (`/zkmap.html#list`). `/zkmap.html#network/<note id>` opens on one note. `src/lib/zkGraph.ts` builds the network from the links in the published pages each time the site is built, so there is nothing extra to run. It is drawn by `src/components/ZKGraph.tsx`.
 
 ## Update the C.V.
 

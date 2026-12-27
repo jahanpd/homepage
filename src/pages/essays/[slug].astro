@@ -1,0 +1,40 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getEssays, longDate } from '../../lib/essays';
+import '../../essays/essays.css';
+
+export function getStaticPaths() {
+	const essays = getEssays();
+	return essays.map((essay, i) => ({ params: { slug: essay.slug }, props: { essay, next: essays.length > 1 ? essays[(i + 1) % essays.length] : null } }));
+}
+const { essay, next } = Astro.props;
+---
+
+<Layout title={essay.title} description={essay.opening}>
+	<main class="essay">
+		<div class="figure" data-slug={essay.slug} data-shape={JSON.stringify(essay.shape)} aria-hidden="true"><canvas></canvas></div>
+		<div>
+			<h1>{essay.title}</h1>
+			<p class="essay-meta">{longDate(essay.date)} · {essay.minutes} min</p>
+			<div class="prose" set:html={essay.html} />
+			<nav class="essay-next" aria-label="More essays">
+				{next && <><p class="essay-meta">Next</p><a href={next.href}>{next.title}</a><br /></>}
+				<a href="/essays.html">All essays</a>
+			</nav>
+		</div>
+	</main>
+	{essay.math && <script is:inline async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>}
+	<noscript><style is:inline>.figure { display: none; }</style></noscript>
+</Layout>
+
+<script>
+	import { startFigure } from '../../essays/figures';
+
+	const holder = document.querySelector<HTMLElement>('.figure')!, prose = document.querySelector('.prose')!;
+	startFigure(holder, () => {
+		// Beside the text it moves as you read; above it, as it scrolls away.
+		if (getComputedStyle(holder).position != 'sticky') return scrollY / (holder.offsetTop + holder.offsetHeight * 0.75);
+		const box = prose.getBoundingClientRect();
+		return scrollY / Math.max(1, box.bottom + scrollY - innerHeight);
+	});
+</script>

@@ -6,7 +6,9 @@
  */
 import { createRenderer, flatten, unflatten, ICON_SCALE, M, type Camera, type Flat, type Point } from "./gl"
 import { BOX, ICON_CENTRE, PIECES } from "./box"
-import { clamp, drawBox as boxDrawer, drawEye, ease, faced, makeToy, mix, smooth, GOLD, INK, ORANGE, type Toy, type ToyData } from "./toys"
+import { drawArm, drawHand, drawHead } from "./creature"
+import { clamp, ease, faced, mix, smooth, GOLD, INK } from "./draw"
+import { drawBox as boxDrawer, makeToy, type Toy, type ToyData } from "./toys"
 import type { Project } from "./projects"
 
 export type WorldData = { projects: Project[], essays: { title: string, href: string }[], toys: ToyData }
@@ -17,13 +19,16 @@ export type World = {
 	look(id: string | null): void
 	close(): Promise<void>
 }
+/** The page's top bar, which the box swallows on the way in and gives back on the way out. */
+type Tile = { x: number, y: number, width: number, height: number, far: number }
+type Word = { element: HTMLElement, color: string, x: number, y: number, width: number, height: number, plot: Plot }
 type Actions = { go: (id: string) => void, back: () => void, close: () => void, list: () => void }
 type Plot = {
 	project: Project, x: number, z: number, flat: Flat, size: number, toy: Toy, button: HTMLButtonElement
 	open: number, flood: number, near: number, stir: number
 }
 
-const END = 2.75, FIRST_THROW = 1.65, BETWEEN_THROWS = 0.06, FLIGHT = 0.65
+const END = 3.15, SPLIT = 1.35, FIRST_THROW = 2.05, BETWEEN_THROWS = 0.06, FLIGHT = 0.65
 const span = (t: number, from: number, length: number) => clamp((t - from) / length)
 const backOut = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 const clunk = (t: number) => t < 0.8 ? 1.07 * smooth(t / 0.8) : 1.07 - 0.07 * smooth((t - 0.8) / 0.2)
@@ -63,11 +68,11 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 	const card = make("section", "w-card")
 	card.hidden = true
 	const hint = make("p", "w-hint")
-	const bar = make("div", "w-bar")
+	const controls = make("div", "w-bar")
 	const listButton = make("button", "", "list"), nextButton = make("button", "", "next"), backButton = make("button", "", "close")
-	for (const button of [listButton, nextButton, backButton]) { button.type = "button"; bar.append(button) }
+	for (const button of [listButton, nextButton, backButton]) { button.type = "button"; controls.append(button) }
 	listButton.setAttribute("aria-label", "Close the box and read the list")
-	root.append(canvas, title, labels, card, bubble, hint, bar)
+	root.append(canvas, title, labels, card, bubble, hint, controls)
 
 	const top = data.projects.filter(project => !project.parent)
 	const find = (id: string) => data.projects.find(project => project.id == id)
@@ -94,7 +99,14 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		return plot
 	})
 
+	const words = make("div", "w-words")
+	words.setAttribute("aria-hidden", "true")
+	const mark = make("span", "w-mark")
+	words.append(mark)
+	root.append(words)
+
 	// ---- state
+	let bar: Tile[] = [], flying: Word[] = [], markFrom = { x: 0, y: 0 }
 	let running = false, frame = 0, last = 0, lastDraw = 0, clock = 0, lastInput = 0
 	let T = 0, direction = 0, speed = 1, closed: (() => void) | null = null
 	let width = 1, height = 1, portrait = false, fit = 10, bounds = { left: 0, right: 0, top: 0, bottom: 0 }
@@ -160,7 +172,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		card.replaceChildren(heading, make("p", "", project.text))
 		if (project.toy == "sheet") {
 			const list = make("ul")
-			for (const essay of data.essays) {
+			for (const essay of data.essays.slice(0, 5)) {
 				const item = make("li"), link = make("a", "", essay.title)
 				link.href = essay.href
 				item.append(link)
@@ -292,7 +304,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		const act = card.querySelector(".w-act")
 		if (act && focus && act.textContent != focus.toy.verb()) act.textContent = focus.toy.verb()
 	}
-	const onResize = () => { layout(); wake() }
+	const onResize = () => { layout(); if (T >= END) takeBar(); wake() }
 	const onVisible = () => { if (!document.hidden) wake() }
 
 	backButton.addEventListener("click", () => actions.back())
@@ -308,7 +320,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		g.pool(0.2, 0.2, 4.1, 3.4, "#7ba6bd", { alpha: 0.5 })
 		g.home(PIECES.map(({ base, x, z, height }, i) => {
 			if (base) return new M().ry(turnBase).t(x * BOX.size / 4, height / 2, z * BOX.size / 4)
-			const b = backOut(span(T, 0.95 + i * 0.045, 0.45)), out = Math.max(0, b)
+			const b = backOut(span(T, SPLIT + i * 0.045, 0.45)), out = Math.max(0, b)
 			// Each quarter slides to the middle of its own side and folds out: a pinwheel, then a flower.
 			// The two nearest open flattest, so the creature can see over them.
 			const nx = x == z ? x : 0, nz = x == z ? 0 : z, half = BOX.size / 2, along = half / 2 * (1 - clamp(out))
@@ -317,33 +329,103 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		}), 1 - span(T, 0.1, 0.3))
 		if (T > 0.6) g.cube(new M().t(0, BOX.base, 0).s(BOX.size * 0.8, 0.05, BOX.size * 0.8), INK, -0.4)
 		// Light spilling out as it opens.
-		const glow = span(T, 0.6, 0.3) * (1 - span(T, 1.5, 0.5))
+		const glow = span(T, 0.6, 0.3) * (1 - span(T, SPLIT + 0.55, 0.5))
 		if (glow > 0) g.pool(0, 0, 9 * glow, 8, GOLD, { alpha: 0.6 * glow })
 	}
 
+	/** Cut the top bar into tiles that can be drawn exactly over it, and lift its words off. */
+	const takeBar = () => {
+		bar = []; flying = []
+		words.replaceChildren(mark)
+		const nav = document.querySelector("body > nav")
+		if (!nav || still) return
+		const box = nav.getBoundingClientRect(), home = icon.getBoundingClientRect(), scale = ICON_SCALE * home.width / 200
+		const middle = { x: home.left + home.width / 2, y: home.top + home.height / 2 }
+		const across = Math.round(box.width / (box.width > 700 ? 40 : 33)), down = Math.max(2, Math.round(box.height / 38))
+		const w = box.width / across, h = box.height / down
+		for (let i = 0; i < across; i++) for (let j = 0; j < down; j++) {
+			const x = (box.left + (i + 0.5) * w - middle.x) / scale, y = (box.top + (j + 0.5) * h - middle.y) / scale - ICON_CENTRE
+			bar.push({ x, y, width: w / scale, height: h / scale, far: Math.hypot(x, y) })
+		}
+		const furthest = Math.max(...bar.map(tile => tile.far)), nearest = Math.min(...bar.map(tile => tile.far))
+		for (const tile of bar) tile.far = (tile.far - nearest) / (furthest - nearest || 1)
+		for (const link of nav.querySelectorAll("a")) {
+			const range = document.createRange()
+			range.selectNodeContents(link)
+			const at = range.getBoundingClientRect(), path = new URL(link.href).pathname
+			const plot = plots.find(({ project }) => project.href?.startsWith("/") && project.href.split("#")[0] == path)
+			if (path == "/") { mark.textContent = link.textContent!.trim(); markFrom = { x: at.left, y: at.top }; mark.style.font = getComputedStyle(link).font; continue }
+			if (!plot) continue
+			const element = make("span", "", link.textContent!.trim())
+			element.style.font = getComputedStyle(link).font
+			words.append(element)
+			flying.push({ element, color: getComputedStyle(link).color, x: at.left, y: at.top, width: at.width, height: at.height, plot })
+		}
+	}
+	/** Shaken loose when the lid slams, then breathed in through the gap. */
+	const drawBar = () => {
+		if (!bar.length || T > SPLIT + 0.1) return
+		// Flat to the screen: across, up, and towards you.
+		const S = Math.sin(40 * Math.PI / 180), C = Math.cos(40 * Math.PI / 180), k = Math.SQRT1_2
+		const crack = smooth(span(T, 0.04, 0.3))
+		bar.forEach(({ x, y, width, height, far }, i) => {
+			const jolt = Math.sin(span(T, far * 0.22, 0.3) * Math.PI) * (1 - far * 0.55), odd = Math.sin(i * 12.9)
+			const t = span(T, 0.42 + far * 0.34 + odd * 0.03, 0.56), pull = t * t * (2.2 * t - 1.2)
+			if (t >= 1) return
+			// Spiral in towards the mouth of the box.
+			const mouth = flatten(0, BOX.base + 1.2, 0), dx = x - mouth.x, dy = y - mouth.y, turn = pull * (1.5 + odd * 0.25), near = 1 - pull
+			const px = mouth.x + (dx * Math.cos(turn) - dy * Math.sin(turn)) * near, py = mouth.y + (dx * Math.sin(turn) + dy * Math.cos(turn)) * near - jolt * 0.28 + crack * (1 - t) * odd * 0.06
+			const depth = mix(14, (BOX.base + 1.2) * S, smooth(clamp(pull))), size = mix(1, 0.3, clamp(pull)) * (1 - crack * 0.07)
+			const m = new M().t(px * k + py * S * k + depth * C * k, -py * C + depth * S, -px * k + py * S * k + depth * C * k)
+			g.cube(faced(m).rx(-40 * Math.PI / 180).rz(-turn + odd * pull * 3).rx(pull * 5 * odd + jolt * 0.25).s(width * size + (1 - crack) * 0.03, height * size + (1 - crack) * 0.03, 0.12 + crack * 0.4), "#00bba7", 0.02)
+		})
+	}
+	/** The bar's words go in with it, and come out as the names of the boxes they lead to. */
+	const placeWords = () => {
+		const on = T > 0 && T < END
+		words.classList.toggle("w-on", !still)
+		const away = smooth(span(T, 0.25, 0.9)), shown = !focus && direction >= 0 || T < END
+		mark.style.transform = `translate(${mix(markFrom.x, 16, away)}px, ${mix(markFrom.y, 14, away)}px)`
+		const paler = Math.round((1 - span(T, 0.35, 0.5)) * 100)
+		mark.style.color = `color-mix(in srgb, #fff ${paler}%, #1c134f)`
+		mark.style.opacity = shown ? "1" : "0"
+		const mouth = onScreen(flatten(0, BOX.base + 1.2, 0))
+		flying.forEach(({ element, color, x, y, width, height, plot }, i) => {
+			const inward = span(T, 0.4 + i * 0.07, 0.6), start = FIRST_THROW + plots.indexOf(plot) * BETWEEN_THROWS, out = span(T, start, FLIGHT)
+			let px = x + width / 2, py = y + height / 2, scale = 1, seen = on || T == 0 ? 1 : 0
+			if (out <= 0) {
+				const pull = inward ** 3
+				px = mix(px, mouth.x, pull); py = mix(py - Math.sin(span(T, 0.05, 0.3) * Math.PI) * 5, mouth.y, pull)
+				scale = mix(1, 0.2, pull); if (inward >= 1) seen = 0
+			} else {
+				const k = smooth(out), at = onScreen(flatten(plot.x * k, Math.sin(out * Math.PI) * 7, plot.z * k))
+				px = at.x; py = at.y + (plot.size * camera.scale * 0.52 + 12) * k; scale = mix(0.3, 0.86, k)
+			}
+			element.style.transform = `translate(${px - width / 2}px, ${py - height / 2}px) scale(${scale})`
+			element.style.color = `color-mix(in srgb, ${color} ${out > 0 ? 0 : paler}%, #1c134f)`
+			element.style.opacity = String(seen)
+		})
+	}
+
+	/** How far apart the lumps of its arm are, in units. */
+	const BEAD = 0.11
+	let wide = 0
 	const drawCreature = () => {
-		const up = backOut(span(T, 1.3, 0.45))
-		if (T < 1.3) return
+		const up = backOut(span(T, SPLIT + 0.35, 0.45))
+		if (T < SPLIT + 0.35) return
 		const sway = still ? 0 : Math.sin(clock * 1.9) * 0.05
 		const p = onScreen(flatten(hand.x, 1, hand.z)), home = onScreen({ x: 0, y: -2 })
 		const far = Math.hypot(p.x - home.x, p.y - home.y) || 1
 		const look = T < END ? { x: 0, y: 0.1 } : { x: (p.x - home.x) / Math.max(far, 60), y: -(p.y - home.y) / Math.max(far, 60) }
 		const body = faced(new M().t(0, mix(0.6, 2.75, up) + sway, 0)).ry(look.x * 0.45).rz(-look.x * 0.06)
-		g.ball(body.s(1.42, 1.24, 1.36), ORANGE, 0, 0.09)
-		for (let i = 0; i < 5; i++) {
-			const a = (i - 2) * 0.52, bend = still ? 0 : Math.sin(clock * 1.9 - 0.7 - Math.abs(i - 2) * 0.3) * 0.07
-			const petal = body.t(0, 0.75, -0.25).rz(-a + bend * (i - 2)).rx(-0.12 + bend)
-			g.ball(petal.t(0, 0.72 * up, 0).s(0.36, 0.86 * up, 0.3), ORANGE, 0.02, 0.09)
-			g.ball(petal.t(0, 1.4 * up, 0).s(0.23, 0.36 * up, 0.21), GOLD, 0.02, 0.09)
-		}
 		const blink = clock > blinkAt && clock < blinkAt + 0.13 ? 0.1 : 1
 		if (clock > blinkAt + 0.13) blinkAt = clock + 2 + Math.random() * 4
-		const glad = focus || near ? 1.18 : 1
-		for (const [side, size] of [[-1, 0.44], [1, 0.48]]) drawEye(g, body.t(side * 0.56, 0.42, 1.12).rx(-0.5), size, look, blink, glad)
+		wide = ease(wide, focus || near ? 1 : 0, 8, 1 / 60)
+		drawHead(g, body, { up, clock: still ? 0 : clock, look, open: blink * mix(0.78, 0.94, wide), wide })
 	}
 
-	const drawArm = () => {
-		const reach = smooth(span(T, 2.3, 0.45))
+	const reachOut = () => {
+		const reach = smooth(span(T, END - 0.45, 0.45))
 		if (reach <= 0) return
 		const far = Math.hypot(hand.x, hand.z) || 1, dx = hand.x / far, dz = hand.z / far
 		// It has two shoulders, and uses whichever is nearer.
@@ -363,7 +445,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		const beads: Point[] = []
 		for (let i = 0; i < points.length - 1; i++) {
 			const [p, q, r, s] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]]
-			const count = Math.max(2, Math.ceil(Math.hypot(r.x - q.x, r.y - q.y, r.z - q.z) / 0.2))
+			const count = Math.max(2, Math.ceil(Math.hypot(r.x - q.x, r.y - q.y, r.z - q.z) / BEAD))
 			for (let j = 0; j < count; j++) {
 				const t = j / count
 				const curve = (a: number, b: number, c: number, d: number) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
@@ -371,23 +453,13 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			}
 		}
 		const shown = Math.min(beads.length, Math.ceil(beads.length * reach))
-		for (let i = 0; i < shown; i++) {
-			const k = i / beads.length
-			g.ball(new M().t(beads[i].x, beads[i].y, beads[i].z).s(mix(0.46, 0.3, k)), ORANGE, i % 9 < 4 ? 0.04 : -0.06, 0.08)
-		}
-		const tip = reach < 1 ? beads[Math.max(0, shown - 1)] : hand, before = beads[Math.max(0, shown - 6)]
+		drawArm(g, beads.slice(0, shown), 0.4, 0.25, BEAD)
+		const tip = reach < 1 ? beads[Math.max(0, shown - 1)] : hand, before = beads[Math.max(0, shown - 11)]
 		const a = flatten(tip.x, tip.y, tip.z), b = flatten(before.x, before.y, before.z)
 		const lean = clamp((a.x - b.x) * 0.5, -0.9, 0.9)
 		const palm = faced(new M().t(tip.x, tip.y + 0.1, tip.z)).rx(-0.5).rz(-lean)
-		g.ball(palm.s(0.56, 0.52, 0.4), ORANGE, 0, 0.09)
 		grip = ease(grip, held || focus ? 1 : 0, 12, 1 / 60)
-		const wiggle = still || grip > 0.5 ? 0 : Math.sin(clock * 3.2) * 0.04
-		for (const f of [-1, 0, 1]) {
-			const finger = palm.rz(-f * mix(0.62, 0.38, grip) + wiggle * f)
-			g.ball(finger.t(0, mix(0.55, 0.42, grip), 0.05).s(0.23), ORANGE, 0, 0.09)
-			g.ball(finger.t(0, mix(0.86, 0.6, grip), 0.05 + grip * 0.25).s(0.24), GOLD, 0, 0.09)
-		}
-		g.ball(palm.t(-0.56, 0.05, 0.12 + grip * 0.2).s(0.23), GOLD, 0, 0.09)
+		drawHand(g, palm.s(1.12), { grip, clock: still ? 0 : clock, thumb: hand.x - hand.z > 0 ? -1 : 1 })
 	}
 
 	const drawPlots = (dt: number): Point | undefined => {
@@ -473,7 +545,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 
 		const want = wanted(), rate = still ? 60 : close && !focus ? 9 : 4.6
 		for (const key of ["x", "y", "scale", "atX", "atY"] as const) view[key] = ease(view[key], want[key], rate, dt)
-		const out = still && direction > 0 ? 1 : smooth(span(T, 1.45, 1.15))
+		const out = still && direction > 0 ? 1 : smooth(span(T, SPLIT + 0.5, 1.15))
 		if (out < 1) {
 			const box = icon.getBoundingClientRect(), frameBox = root.getBoundingClientRect()
 			const start: Camera = { x: 0, y: -ICON_CENTRE, scale: ICON_SCALE * box.width / 200, atX: box.left - frameBox.left + box.width / 2, atY: box.top - frameBox.top + box.height / 2 }
@@ -495,15 +567,17 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			plots[Math.floor(Math.random() * plots.length)].stir = 1.1
 		}
 
+		drawBar()
 		drawHome()
 		const hold = drawPlots(dt)
 		const goal = hold ?? { ...target, y: near || focus ? 1.15 : 0.8 }
 		const pace = still ? 60 : held ? 22 : focus ? 7 : 11
 		hand.x = ease(hand.x, goal.x, pace, dt); hand.y = ease(hand.y, goal.y, pace, dt); hand.z = ease(hand.z, goal.z, pace, dt)
 		drawCreature()
-		drawArm()
+		reachOut()
 		g.draw(camera)
 		placeLabels()
+		placeWords()
 		if (focus) refreshVerb()
 
 		if (!hinted && T >= END && clock - lastInput > 3.5 && !focus) {
@@ -521,6 +595,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		open({ instant = false, quick = false } = {}) {
 			root.hidden = false
 			layout()
+			takeBar()
 			closed?.(); closed = null
 			T = instant || still ? END : 0
 			direction = 1; speed = quick ? 1.9 : 1
@@ -539,7 +614,10 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			addEventListener("resize", onResize)
 			document.addEventListener("visibilitychange", onVisible)
 			title.focus({ preventScroll: true })
-			wake()
+			// Draw the first frame now, so the real bar can go in the same breath.
+			cancelAnimationFrame(frame)
+			last = performance.now()
+			tick(last)
 		},
 		look(id) {
 			const project = id ? find(id) : undefined

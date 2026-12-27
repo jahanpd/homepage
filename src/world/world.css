@@ -1,7 +1,6 @@
 /* The world inside the box. See src/world/world.ts. */
 .boxed, .boxed body { overflow: hidden; overscroll-behavior: none; }
-body > nav { transition: transform 0.3s ease-in; }
-.boxed:not(.closing) body > nav { transform: translateY(-100%); }
+.boxed body > nav { visibility: hidden; }
 .boxed main > * { visibility: hidden; }
 #world { position: fixed; inset: 0; z-index: 20; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; color: #1c134f; }
 #world[hidden] { display: none; }
@@ -35,6 +34,10 @@ body > nav { transition: transform 0.3s ease-in; }
 .w-bubble { position: absolute; left: 0; top: 0; max-width: min(18rem, calc(100% - 1.5rem)); padding: 0.45rem 0.8rem; background: #1c134f; color: #fff; border-radius: 0.5rem; font: 0.875rem/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; opacity: 0; visibility: hidden; transition: opacity 0.15s; }
 .w-bubble.w-on { opacity: 1; visibility: visible; }
 .w-bubble a { text-decoration: underline; text-underline-offset: 0.2em; }
+.w-words { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.w-words.w-on { visibility: visible; }
+.w-words span { position: absolute; left: 0; top: 0; white-space: pre; }
+.w-mark { transition: opacity 0.2s; }
 .w-hint { position: absolute; left: 1rem; right: 1rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); text-align: center; font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
 .w-hint.w-on { opacity: 1; }
 .w-bar { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; pointer-events: none; }

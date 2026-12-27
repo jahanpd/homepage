@@ -16,7 +16,7 @@ export type Project = {
 	/** Lives in a drawer of this project's box. */
 	parent?: string
 	/** What happens when you open it. Leave out for a simple lid. */
-	toy?: "heavy" | "drawers" | "chest" | "artery" | "beads" | "sheet" | "papers" | "beds"
+	toy?: "heavy" | "drawers" | "chest" | "artery" | "beads" | "sheet" | "papers"
 }
 
 export function getProjects({ notes, papers }: { notes: number, papers: number }): Project[] {
@@ -57,15 +57,15 @@ export function getProjects({ notes, papers }: { notes: number, papers: number }
 			colors: ["#14161c", "#8fb4d8", "#e5484d"],
 		},
 		{
-			id: "notes", name: "Notes", toy: "beads",
+			id: "notes", name: "Zettelkasten", toy: "beads",
 			text: `${notes} notes, linked. Pull one and others come with it.`,
-			href: "/zkmap.html#network", link: "Explore the network",
+			href: "/zkmap.html", link: "Explore the network",
 			colors: ["#14b8a6", "#f0fdfa", "#0f766e"],
 		},
 		{
 			id: "essays", name: "Essays", toy: "sheet",
 			text: "Things I think, at more length.",
-			href: "/blogmap.html", link: "Read them",
+			href: "/essays.html", link: "Read them",
 			colors: ["#1c134f", "#fffdf7", "#f36c19"],
 		},
 		{
@@ -73,12 +73,6 @@ export function getProjects({ notes, papers }: { notes: number, papers: number }
 			text: `${papers} publications, a PhD and a surgical job, all in order.`,
 			href: "/cv.html", link: "Read the C.V.",
 			colors: ["#475569", "#ffffff", "#ffc94a"],
-		},
-		{
-			id: "iculos", name: "ICU length of stay", toy: "beds",
-			text: "Comparing how long patients stay in intensive care units, and how efficiently those units run.",
-			href: "https://iculos.jcpd.xyz", link: "See the dashboard",
-			colors: ["#4f6bd8", "#eef1fb", "#ff6b6b"],
 		},
 	]
 }
