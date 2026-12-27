@@ -1,10 +1,14 @@
 --- 
 interface Props {
 	title: string;
+	description?: string;
 }
 import "../styles/global.css";
 
-const { title, description } = Astro.props;
+const {
+	title,
+	description = "The homepage of Jahan C. Penny-Dimri: notes, writing and C.V.",
+} = Astro.props;
 ---
 
 <!DOCTYPE html>

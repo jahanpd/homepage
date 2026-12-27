@@ -1,8 +1,0 @@
-import Select from 'react-select';
-
-const List = ( { zklist, zktags, taglist } ) => {
-    return (
-
-    )
-  
-}

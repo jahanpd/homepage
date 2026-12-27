@@ -1,8 +1,5 @@
-import {  useState, useEffect } from "react";
-import { openDB, type DBSchema } from 'idb';
-
-const API_BASE = "https://ai.jcpd.xyz"
-// const API_BASE = "http://localhost:8765"
+import { useState, useEffect, useRef } from "react";
+import { openDB } from 'idb';
 
 // Map each to a robust CSS font-family stack
 export const FONT_STACKS: Record<string, string> = {
@@ -56,78 +53,95 @@ const BASE_LETTER : Letter = {
 		myFinalName: "My name again",
 }
 
-export default function LetterBody({
-  endpoint = `${API_BASE}/cover/letter/advice`,
-  method = "POST",
-  headers = {},
-}) {
+// First free name in the series "letter", "letter 2", "letter 3"...
+function freeName(taken: string[]) {
+	if (!taken.includes(BASE_LETTER.id)) return BASE_LETTER.id
+	let n = 2
+	while (taken.includes(`${BASE_LETTER.id} ${n}`)) n++
+	return `${BASE_LETTER.id} ${n}`
+}
 
-  const [letter, setLetter] = useState<Letter>(BASE_LETTER)
-  const [letters, setLetters] = useState<string[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
-  const [text, setText] = useState(BASE_LETTER.body);
-  const [previous, setPrevious] = useState(BASE_LETTER.body);
-  const [feedback, setFeedback] = useState<string[]>([]);
-  const [font, setFont] = useState<string>('Outfit')
-  const [loading, setLoading] = useState<boolean>(false)
+export default function LetterBody() {
 
+	const [letter, setLetter] = useState<Letter>(BASE_LETTER)
+	const [letters, setLetters] = useState<string[]>([])
+	const [selected, setSelected] = useState<string>("")
+	// The name being typed. Only applied on blur/Enter, so typing through
+	// another letter's name can't overwrite it.
+	const [name, setName] = useState<string>(BASE_LETTER.id)
+	const [error, setError] = useState<string>("")
+	const [ready, setReady] = useState<boolean>(false)
+	const [font, setFont] = useState<string>('Outfit')
+
+	const open = (next: Letter, isSaved: boolean) => {
+		setLetter(next)
+		setName(next.id)
+		setSelected(isSaved ? next.id : "")
+		setError("")
+	}
+
+	const refreshLetters = async () => {
+		const keys = (await getLetterKeys()).map(k => k.toString())
+		setLetters(keys)
+		return keys
+	}
+
+	const run = (work: Promise<unknown>) => {
+		work.catch((err) => {
+			console.error(err)
+			setError("Couldn't save to this browser's storage.")
+		})
+	}
+
+	// Rename, open and new run one at a time: leaving the name box by clicking
+	// NEW LETTER triggers a rename and a new letter together.
+	const queue = useRef<Promise<unknown>>(Promise.resolve())
+	const enqueue = (work: () => Promise<unknown>) => {
+		const next = queue.current.then(work)
+		queue.current = next.catch(() => {})
+		run(next)
+	}
+
+	// Start on a blank letter whose name isn't already taken by a saved one.
 	useEffect(() => {
-			getLetterKeys().then(
-				(keys) => {
-						setLetters(keys.map(k => k.toString()))
-				}
-			)
-	}, [letter])
+		run(refreshLetters().then((keys) => {
+			open({...BASE_LETTER, id: freeName(keys)}, false)
+			setReady(true)
+		}))
+	}, [])
 
-	const editLetter = async (part: string, value: string) => {
-		if (part == "body") {setText(value)}
-		await saveLetter({...letter, [part]: value})
-		if (part == "id") {
-				await delLetter(letter.id)
-				setSelected(value)
-		} else {
-				setSelected(letter.id)
+	const editLetter = (part: string, value: string) => {
+		const next = {...letter, [part]: value}
+		setLetter(next)
+		setSelected(next.id)
+		run(saveLetter(next).then(refreshLetters))
+	}
+
+	const renameLetter = async () => {
+		const id = name.trim()
+		if (id == letter.id) { setName(id); setError(""); return }
+		if (!id) { setName(letter.id); return }
+		if ((await getLetterKeys()).includes(id)) {
+			setError(`There is already a letter called "${id}".`)
+			setName(letter.id)
+			return
 		}
-		setLetter((letter) => {return {...letter, [part]: value}})
+		await moveLetter(letter.id, {...letter, id})
+		open({...letter, id}, true)
+		await refreshLetters()
 	}
 
 	const changeLetter = async (id: string) => {
-			const newLetter = await getLetter(id)
-			setLetter(newLetter)
-			setText(newLetter.body)
-			setSelected(id)
+		const saved = id ? await getLetter(id) : undefined
+		if (saved) open(saved, true)
 	}
 
 	const newLetter = async () => {
-		await saveLetter({...BASE_LETTER, timestamp: Date.now()})
-		setLetter(BASE_LETTER)
-		setSelected(BASE_LETTER.id)
+		const next = {...BASE_LETTER, id: freeName(await refreshLetters()), timestamp: Date.now()}
+		await saveLetter(next)
+		open(next, true)
+		await refreshLetters()
 	}
-
-  const saveIfChanged = async () => {
-		console.log("checking fetch")
-		if (!text) return
-		// if (previous == text) return
-		console.log("attempting fetch")
-		setLoading(true)
-
-    try {
-      const res = await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({ text }),
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const body = await res.json()
-			setPrevious(text)
-			setFeedback(body)
-    } catch (err) {
-    } finally {
-				setLoading(false)
-      // Briefly show saved/error, then return to idle
-    }
-  };
 
   return (
     <div 
@@ -136,9 +150,11 @@ export default function LetterBody({
 		>
 		  <div className="w-full flex flex-row print:hidden">
 					<select
-						id="yolo"
-						value={selected ? selected : ""}
-						onChange={(e) => changeLetter(e.target.value)}
+						id="letter-select"
+						value={selected}
+						disabled={!ready}
+						aria-label="Choose a letter"
+						onChange={(e) => { const id = e.target.value; enqueue(() => changeLetter(id)) }}
 						className="w-full rounded-lg border border-gray-300 bg-white p-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 print:hidden"
 					>
 						<option value="">— Select a Letter —</option>
@@ -149,39 +165,25 @@ export default function LetterBody({
 						))}
 					</select>
 					<input
-						placeholder="new letter name"
+						placeholder="letter name"
+						aria-label="Letter name"
+						disabled={!ready}
 						className="p-2 mx-2 border rounded-lg w-full print:hidden"
-						value={letter.id}
-						onChange={(el) => editLetter("id", el.target.value)}
+						value={name}
+						onChange={(el) => setName(el.target.value)}
+						onBlur={() => enqueue(renameLetter)}
+						onKeyDown={(el) => { if (el.key == "Enter") el.currentTarget.blur() }}
 						/>
 					<button 
 						className={`p-4 bg-green-200 hover:bg-green-400 font-mono print:hidden rounded-lg w-full`} 
-						onClick={() => newLetter()}>
+						disabled={!ready}
+						onClick={() => enqueue(newLetter)}>
 						NEW LETTER
 					</button>
 			</div>
-		  <button 
-				disabled={loading}
-				className={`p-4 bg-slate-${loading ? "100" : "200"} hover:bg-slate-400 font-mono print:hidden`} 
-				onClick={() => saveIfChanged()}>
-				{loading ? "GETTING FEEDBACK......" : "GET AI FEEDBACK"}
-			</button>
-			<div className={[
-					"w-full h-32 overflow-auto p-2",
-					"border-2 rounded-lg border-red-500",
-					"print:hidden font-mono text-sm",
-					"flex flex-col"
-			].join(" ")}>
-				{feedback.length == 0 ? "No feedback" : (
-						<>
-						<ul className="list-disc">
-						{feedback.map((el: string) => <li className="p-2"> {el} </li>)}
-						</ul>
-						</>
-				)}
-      </div>
+			{error && <p role="alert" className="p-2 text-sm text-red-600 print:hidden">{error}</p>}
 			<select
-			  id="yolo"
+			  id="font-select"
         value={font}
         onChange={(e) => setFont(e.target.value)}
         className="w-full rounded-lg border border-gray-300 bg-white p-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 print:hidden"
@@ -194,25 +196,26 @@ export default function LetterBody({
         ))}
       </select>
 		  <div className={`flex flex-col h-48 font-[${FONT_STACKS[font]}] justify-end items-end p-4`}>
-					<input onChange={(el) => editLetter("myName", el.target.value)} className="w-full text-right" value={letter.myName} />  
-					<input onChange={(el) => editLetter("myPosition", el.target.value)} className="w-full text-right" value={letter.myPosition} />  
-					<input onChange={(el) => editLetter("myEmail", el.target.value)} className="w-full text-right" value={letter.myEmail} />  
-					<input onChange={(el) => editLetter("myAddress", el.target.value)} className="w-full text-right" value={letter.myAddress} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("myName", el.target.value)} className="w-full text-right" value={letter.myName} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("myPosition", el.target.value)} className="w-full text-right" value={letter.myPosition} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("myEmail", el.target.value)} className="w-full text-right" value={letter.myEmail} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("myAddress", el.target.value)} className="w-full text-right" value={letter.myAddress} />  
 			</div>
 		  <div 
 			  className={`flex flex-col h-48 font-[${FONT_STACKS[font]}] justify-end items-start p-4`}
 				>
-					<input onChange={(el) => editLetter("toName", el.target.value)} className="w-full" value={letter.toName} />  
-					<input onChange={(el) => editLetter("toPosition", el.target.value)} className="w-full" value={letter.toPosition} />  
-					<input onChange={(el) => editLetter("toOrganisation", el.target.value)} className="w-full" value={letter.toOrganisation} />  
-					<input onChange={(el) => editLetter("toAddress", el.target.value)} className="w-full" value={letter.toAddress} />  
-					<input onChange={(el) => editLetter("purpose", el.target.value)} className="mt-2 w-full" value={letter.purpose} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("toName", el.target.value)} className="w-full" value={letter.toName} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("toPosition", el.target.value)} className="w-full" value={letter.toPosition} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("toOrganisation", el.target.value)} className="w-full" value={letter.toOrganisation} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("toAddress", el.target.value)} className="w-full" value={letter.toAddress} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("purpose", el.target.value)} className="mt-2 w-full" value={letter.purpose} />  
 			</div>
 
       <textarea
 		    rows={1}
+				readOnly={!ready}
         onChange={(el) => {editLetter("body", el.target.value)}}
-				value={text}
+				value={letter.body}
         className={[
           // box
           "w-full p-4 mb-4 h-auto",
@@ -224,8 +227,8 @@ export default function LetterBody({
 		  <div 
 			  className={`flex flex-col h-48 font-[${FONT_STACKS[font]}] justify-end items-start px-4`}
 				>
-					<input onChange={(el) => editLetter("signoff", el.target.value)} className="pb-20 w-full" value={letter.signoff} />  
-					<input onChange={(el) => editLetter("myFinalName", el.target.value)} className="mb-20 w-full" value={letter.myFinalName} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("signoff", el.target.value)} className="pb-20 w-full" value={letter.signoff} />  
+					<input readOnly={!ready} onChange={(el) => editLetter("myFinalName", el.target.value)} className="mb-20 w-full" value={letter.myFinalName} />  
 			</div>
 
     </div>
@@ -233,13 +236,16 @@ export default function LetterBody({
 }
 
 
-async function getDB() {
-	const db = await openDB('keyval-store', 1, {
+let dbPromise: ReturnType<typeof openDB> | undefined
+
+// One shared connection, so saves are applied in the order they were made.
+function getDB() {
+	dbPromise ??= openDB('keyval-store', 1, {
 			upgrade(db) {
 				db.createObjectStore('keyval');
 			},
-  });
-	return db
+	});
+	return dbPromise
 }
 
 
@@ -270,9 +276,12 @@ async function getLetter(id: string) {
 		return await db.get('keyval', id);
 }
 
-async function delLetter(id: string) {
+// Save under the new id and drop the old one, together. `add` fails rather
+// than overwriting if the new id is taken.
+async function moveLetter(oldId: string, letter: Letter) {
 		const db = await getDB()
-		return await db.delete('keyval', id);
+		const tx = db.transaction('keyval', 'readwrite')
+		await Promise.all([tx.store.add(letter, letter.id), tx.store.delete(oldId), tx.done])
 }
 
 async function getLetterKeys() {

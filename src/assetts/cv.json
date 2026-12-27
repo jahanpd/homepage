@@ -1,7 +1,7 @@
 {
   "header": {
     "name": "Jahan C. Penny-Dimri",
-    "date updated": "June 2024",
+    "date": "June 2024",
     "address": "Newtown, VIC 3220 Australia",
     "website": "www.jcpd.xyz",
     "email": ["{me}@jcpd.xyz", "{jahan.penny-dimri}@monash.edu", "{jahan.penny-dimri}@wrh.ox.ac.uk"],
@@ -13,7 +13,7 @@
       "from": "2024",
       "to": "2025",
       "organisation": "Oxford University",
-      "description": "Postgraduate research in with Oxford Digital Health Labs (Nuffield Department of Women's and Reproductive Health)"
+      "description": "Postgraduate research with Oxford Digital Health Labs (Nuffield Department of Women's and Reproductive Health)"
     },
     "Research Associate": {
       "from": "2020",
@@ -43,27 +43,27 @@
   "education": {
     "PhD": {
       "year": "2023",
-      "organisation": "Monash Univerity",
+      "organisation": "Monash University",
       "description": "Development of a novel machine learning approach and web application\n(cardiac-ml.com) to predict and identify unique risk factors for\npostoperative outcomes after cardiac surgery."
     },
     "MBBS (Hons)": {
       "year": "2017",
-      "organisation": "Monash Univerity",
+      "organisation": "Monash University",
       "description": ""
     },
     "BSc (Hons)": {
       "year": "2013",
-      "organisation": "Adelaide Univerity",
+      "organisation": "Adelaide University",
       "description": "Honours research year developing a novel transduction model for\ntesting lentiviral based gene therapy for cystic fibrosis lung\ndisease."
     },
     "LLB (Hons)": {
       "year": "2011",
-      "organisation": "Adelaide Univerity",
+      "organisation": "Adelaide University",
       "description": "Honours degree with a thesis in medical law."
     },
     "Diploma of Instrumental Music": {
       "year": "2011",
-      "organisation": "Adelaide Univerity",
+      "organisation": "Adelaide University",
       "description": "Cello at the Elder Conservatorium of Music"
     }
   },

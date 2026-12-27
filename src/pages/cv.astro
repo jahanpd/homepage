@@ -111,14 +111,14 @@ import citations2 from '../assetts/other_citations.json'
 	    <h2 class="pl-4 font-bold">First author:</h1>
 		<div class="flex flex-wrap justify-center p-4">
 		    {citations.map(c => {
-				return <div class="pb-3 w-full"> <p>{c.replace("amp;", "")}</p> </div>
+				return <div class="pb-3 w-full"> <p>{c.replaceAll("&amp;", "&")}</p> </div>
 		    })}
 		</div>
 		
 		<h2 class="pl-4 font-bold">Other author:</h1>
 		    <div class="flex flex-wrap justify-center p-4">
 			{citations2.map(c => {
-			return <div class="pb-3 w-full"> <p>{c}</p> </div>
+			return <div class="pb-3 w-full"> <p>{c.replaceAll("&amp;", "&")}</p> </div>
 			})}
 		    </div>
 	</div>
