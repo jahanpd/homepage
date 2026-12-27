@@ -53,12 +53,14 @@ type Act = { at: number, length: number, pose: (t: number) => Partial<Pose> }
 
 /**
  * First, an accident. A pair of DeBakeys slides out of the box, teeters, and lands on the page.
- * A pause. Eyes: at the forceps, then at you. Then a hand comes over the edge on its fingertips,
- * freezes halfway, and takes them back. Come near and it bolts, and waits for you to look away.
+ * A pause. Eyes: at the forceps, then at you. Then fingertips curl over the edge, one by one,
+ * and wait. The hand follows them out, freezes halfway, and takes them back. Come near and it bolts, and waits for you to look away.
  */
 const DROP_AT = 1.1, LANDED = 2.1
-/** Seconds into the theft: when the hand comes out, when it has hold of them, when it runs. */
-const CREEP = 2.8, GRAB = 6.55, RUN = 7.3
+/** Seconds into the theft: when the fingers come out, when the hand follows, when it has hold of them, when it runs. */
+const FEEL = 2.3, CREEP = 3.75, GRAB = 7.25, RUN = 8
+/** How far along its way the hand is when only the fingers show. */
+const PERCH = 0.165
 /** Half the length of the forceps, and which way they end up pointing. */
 const HALF = 1.75, LYING = -0.55
 /** Where the hand goes: out of the gap, over the edge, down the side and along the page. And what's under its fingers on the way. */
@@ -190,13 +192,13 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 	}
 
 	/** Follow four points, thinning towards the end, with knuckles. `deep` is where the shade of the box ends. */
-	const limb = (points: P3[], from: number, to: number, count: number, { deep, tip = 0.7 }: { deep: (at: P3) => number, tip?: number }): Bead[] => {
+	const limb = (points: P3[], from: number, to: number, count: number, { deep, tip = 0.7, black = 0.7 }: { deep: (at: P3) => number, tip?: number, black?: number }): Bead[] => {
 		const beads: Bead[] = []
 		for (let i = 0; i <= count; i++) {
 			const t = i / count, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
 			const at = [0, 1, 2].map(axis => points.reduce((sum, point, j) => sum + point[axis] * w[j], 0)) as P3
 			const dark = deep(at)
-			if (dark > 0.7) continue
+			if (dark > black) continue
 			const knuckle = 0.028 * (Math.exp(-(((t - 0.42) * 11) ** 2)) + Math.exp(-(((t - 0.72) * 12) ** 2)))
 			beads.push({ ...project(at), r: (mix(from, to, t ** 1.3) + knuckle) * UNIT, ramp: t > tip + (i % 3 - 1) * 0.02 ? "tip" : "skin", dark, at })
 		}
@@ -255,8 +257,10 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 	}
 	/** The hand that goes after them, walking on its fingers, with as much arm as it needs. */
 	const thief = () => {
-		const beads: Bead[] = [], grip = sneak >= GRAB - 0.25 ? during(sneak, GRAB - 0.25, GRAB) : 0, deep = shade, steps = 11
-		const lump = (at: P3, r: number) => { const dark = deep(at); if (dark < 0.7) beads.push({ ...project(at), r: r * UNIT, ramp: "skin", dark, at }) }
+		const beads: Bead[] = [], grip = sneak >= GRAB - 0.25 ? during(sneak, GRAB - 0.25, GRAB) : 0, steps = 11
+		// The gap is black until just short of the rim, so that's where it comes out of the dark.
+		const deep = ([x, y]: P3) => y > 1.5 ? clamp((2.35 - x) * 1.35) : 0, black = 0.9
+		const lump = (at: P3, r: number) => { const dark = deep(at); if (dark < black) beads.push({ ...project(at), r: r * UNIT, ramp: "skin", dark, at }) }
 		const [x, y, z] = along(HAND_PATH, creep)
 		for (let u = 0; u < creep; u += 0.012) lump(along(HAND_PATH, u), mix(0.23, 0.165, u) + 0.02 * Math.sin(u * 21))
 		for (const [dx, dy, dz] of [[0, 0, 0], [0.12, 0.02, -0.16], [0.12, 0.02, 0.16], [0.2, 0, 0]]) lump([x + dx, y + dy, z + dz], 0.21)
@@ -264,17 +268,20 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 		for (let i = 0; i < 4; i++) {
 			// Each finger stays put while the hand moves over it, then steps.
 			const s = creep * steps + [0, 0.5, 0.25, 0.75][i], step = clamp((s % 1 - 0.55) / 0.45), planted = (Math.floor(s) + smooth(step)) / steps
-			const spread = (i - 1.5) * 0.24, idle = creep > 0.3 && !step ? Math.max(0, Math.sin(clock * 7 - i * 0.9) - 0.8) * 0.5 : 0
+			const spread = (i - 1.5) * 0.24, idle = creep > 0.3 && !step || Math.abs(creep - PERCH) < 0.01 ? Math.max(0, Math.sin(clock * 7 - i * 0.9) - 0.8) * 0.5 : 0
 			let tip = along(TOUCH_PATH, planted + 0.035 - Math.abs(i - 1.3) * 0.02)
 			tip = [tip[0] + Math.sin(step * Math.PI) * 0.12, tip[1] + Math.sin(step * Math.PI) * 0.3 + idle, tip[2] + spread * 1.35]
+			// To begin with they only hook over the edge, one after another, and stay there while the hand comes up behind.
+			const perched = 1 - during(creep, 0.24, 0.36), late = [0.06, 0.02, 0, 0.04][i], back = 1 - during(creep, 0.06 + late, 0.105 + late)
+			if (perched) { const edge: P3 = [2.66 - back * 1.5, [1.86, 1.68, 1.72, 1.9][i] + back * 0.5 + idle * 1.4, z + spread * 1.5]; tip = tip.map((v, k) => mix(v, edge[k], perched)) as P3 }
 			if (hold) { const closed: P3 = [x + 0.3 + i * 0.09, y - 0.62, z + (i % 2 ? 0.12 : -0.12)]; tip = tip.map((v, k) => mix(v, closed[k], grip)) as P3 }
 			const lift = mix(0.34, 0.12, grip)
-			beads.push(...limb([[x + 0.14, y, z + spread * 0.7], [mix(x, tip[0], 0.4) + 0.16, y + lift, z + spread], [mix(x, tip[0], 0.85) + 0.2, mix(y, tip[1], 0.35) + lift * 0.8, z + spread * 1.25], tip], 0.135, 0.085, 20, { deep, tip: 0.68 }))
+			beads.push(...limb([[x + 0.14, y, z + spread * 0.7], [mix(x, tip[0], 0.4) + 0.16, y + lift, z + spread], [mix(x, tip[0], 0.85) + 0.2, mix(y, tip[1], 0.35) + lift * 0.8, z + spread * 1.25], tip], 0.135, 0.085, 24, { deep, black, tip: 0.68 }))
 		}
 		return beads
 	}
 	/** What they leave on the page, which is only ever in front of the box. */
-	const cast = (beads: Bead[]) => { for (const { at, r } of beads) if (at && at[0] > 2.55 && at[1] < 1) {
+	const cast = (beads: Bead[]) => { for (const { at, r } of beads) if (at && at[0] > 2.55 && at[1] < 0.7) {
 		const { x, y } = project([at[0] + at[1] * 0.3, 0, at[2]]), soft = 0.62 * (1 - at[1])
 		eachPixel(x + 1, y + 1, r + 1.6, (i, px, py, dx, dy) => { if ((1 - dx * dx - dy * dy) * soft > threshold(px, py)) put(i, TONES.pupil[2]) })
 	} }
@@ -325,6 +332,7 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 		if (steel.length) layer(() => sculpt(steel))
 		const loot = fell >= 0 && !stolen ? dropped() : [], arm = creep > 0.02 && pressed < 0 ? thief() : []
 		if (loot.length || arm.length) {
+			layer(() => shadow(arm.filter(({ dark, at }) => dark < 0.5 && at && at[0] < 3 && at[1] > 1.4)), [LOWER])
 			layer(() => cast([...loot, ...arm]))
 			layer(() => sculpt([...loot, ...arm]))
 		}
@@ -353,7 +361,7 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 		else if (fell > LANDED && pressed < 0) {
 			if (!watched || sneak >= GRAB) sneak += dt
 			else sneak = Math.min(sneak, 1.4)
-			const goal = sneak >= GRAB ? 1 - clamp((sneak - RUN) / 0.6) ** 2 : watched ? 0 : 0.5 * during(sneak, CREEP, 3.9) + 0.5 * during(sneak, 4.9, 6.3)
+			const goal = sneak >= GRAB ? 1 - clamp((sneak - RUN) / 0.6) ** 2 : watched ? 0 : PERCH * during(sneak, FEEL, FEEL + 1.25) + (0.5 - PERCH) * during(sneak, CREEP, CREEP + 1.1) + 0.5 * during(sneak, 5.6, 7)
 			creep = clamp(creep + clamp(goal - creep, -dt * 3.2, dt * 1.1))
 			if (sneak > RUN && creep < 0.02) { stolen = true; creep = 0; scene = 0 }
 		}
@@ -372,8 +380,8 @@ export function startLanding(canvas: HTMLCanvasElement, image: HTMLImageElement)
 			else if (sneak < 0.45) target = {}
 			else if (sneak < 1.4) target = { lid: 9, open: 0.85, wide: 1, ...spot }
 			else if (sneak < 2.3) target = { lid: 9, open: 0.8, ...you }
-			else if (sneak < 3.9) target = { lid: 7, ...you }
-			else if (sneak < 4.9) target = { lid: 9, open: 0.7, ...you }
+			else if (sneak < 4.6) target = { lid: 9, ...you }
+			else if (sneak < 5.6) target = { lid: 9, open: 0.7, ...you }
 			else if (sneak < GRAB) target = { lid: 9, open: 0.6, ...spot }
 			else target = { lid: 9, open: sneak < RUN ? 0.85 : 0, wide: 1, ...you }
 		} else if (!asleep) {
