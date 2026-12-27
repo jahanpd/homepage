@@ -11,6 +11,9 @@ export default defineConfig({
     format: 'file'
   },
 
+  // Keep the spaces between inline elements, such as the menu links.
+  compressHTML: true,
+
   site: 'https://jcpd.xyz',
 
   vite: {

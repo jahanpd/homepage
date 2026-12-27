@@ -2,6 +2,9 @@
   "name": "homepage",
   "type": "module",
   "version": "0.0.1",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -10,27 +13,27 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^4.4.0",
-    "@tailwindcss/vite": "^4.1.14",
+    "@astrojs/react": "^7.1.11",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/d3-drag": "^3.0.7",
     "@types/d3-force": "^3.0.10",
-    "@types/d3-selection": "^3.0.11",
+    "@types/d3-selection": "^3.0.14",
     "@types/d3-transition": "^3.0.9",
-    "@types/d3-zoom": "^3.0.8",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "astro": "^5.14.1",
-    "citation-js": "^0.7.4",
-    "d3-drag": "^3.0.0",
-    "d3-force": "^3.0.0",
-    "d3-selection": "^3.0.0",
-    "d3-transition": "^3.0.1",
-    "d3-zoom": "^3.0.0",
-    "idb": "^8.0.3",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-select": "^5.7.4",
-    "tailwindcss": "^4.1.14",
-    "typescript": "^5.2.2"
+    "@types/d3-zoom": "^3.0.9",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.5.3",
+    "citation-js": "^0.9.0",
+    "d3-drag": "^3.0.1",
+    "d3-force": "^3.0.1",
+    "d3-selection": "^3.0.1",
+    "d3-transition": "^3.0.2",
+    "d3-zoom": "^3.0.1",
+    "idb": "^8.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-select": "^5.10.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
   }
 }

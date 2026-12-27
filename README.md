@@ -4,6 +4,8 @@ The source of [www.jcpd.xyz](https://www.jcpd.xyz): a static [Astro](https://ast
 
 ## Run it
 
+You need Node 24.
+
 ```sh
 npm install
 npm run dev      # http://localhost:4321
@@ -30,7 +32,7 @@ The Zettelkasten page can show notes as a list or as a network (`/zkmap.html#net
 ## Update the C.V.
 
 - Details: edit `src/assetts/cv.json`, including the `date` in the header.
-- Publications: edit the DOI lists in `format_pubs.ts` and run it to regenerate the citation files.
+- Publications: add the DOI to a list in `format_pubs.ts`, then run `node format_pubs.ts`. It fetches new papers and leaves existing citations alone.
 
 ## Deploy
 
