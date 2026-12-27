@@ -8,6 +8,7 @@ import { createRenderer, flatten, unflatten, ICON_SCALE, M, type Camera, type Fl
 import { BOX, ICON_CENTRE, PIECES } from "./box"
 import { drawArm, drawHand, drawHead } from "./creature"
 import { clamp, ease, faced, mix, smooth, GOLD, INK } from "./draw"
+import { createTouch, stretch } from "./touch"
 import { drawBox as boxDrawer, makeToy, type Toy, type ToyData } from "./toys"
 import type { Project } from "./projects"
 
@@ -94,7 +95,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			project, button, x: 0, z: 0, flat: { x: 0, y: 0 }, size: project.big ? 4.2 : 3.2, stir: 0, open: 0, flood: 0, near: 0,
 			toy: makeToy(project, { say, buzz, show: id => showCard(plot, id) }, data.toys),
 		}
-		button.addEventListener("click", () => { if (!dragged) actions.go(project.id) })
+		button.addEventListener("click", () => { if (!dragged && performance.now() > swallow) actions.go(project.id) })
 		button.addEventListener("focus", () => { if (button.matches(":focus-visible")) reachFor(plot) })
 		return plot
 	})
@@ -111,12 +112,22 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 	let T = 0, direction = 0, speed = 1, closed: (() => void) | null = null
 	let width = 1, height = 1, portrait = false, fit = 10, bounds = { left: 0, right: 0, top: 0, bottom: 0 }
 	let focus: Plot | null = null, near: Plot | null = null, route: Plot[] = []
-	let close = false, dragged = false, held = false, hinted = false, blinkAt = 2
+	let dragged = false, held = false, hinted = false, blinkAt = 2
 	const view: Camera = { x: 0, y: 0, scale: 10, atX: 0, atY: 0 }
 	let camera: Camera = view
 	const pointer = { x: 0, y: 0, type: "mouse", seen: false }
 	let down: { x: number, y: number, at: number, floor: boolean } | null = null
-	const drift = { x: 0, y: 0 }
+	/** How far in the overview is zoomed, and what it's centred on. 1 shows everything. */
+	let zoom = 1, brisk = 0, glued = false, squeeze = 1
+	const pan: Flat = { x: 0, y: 0 }, coast: Flat = { x: 0, y: 0 }
+	/** The page's own clicks after a touch are ignored until then: touches decide for themselves. */
+	let swallow = 0, tapped = { x: 0, y: 0, at: -1 }, pending = false, calm = 0, poked = -9
+	/** What's left of the way from the hand to the finger, and how far it's held up off the page. */
+	let fresh = false, raised = 0, before = { x: 0, z: 0 }
+	const gap: Point = { x: 0, y: 0, z: 0 }
+	const coarse = matchMedia("(hover: none)").matches
+	/** The creature shows you what to do, twice at most, unless you already know. */
+	let lessons = 0, lesson = -1, lessonAt = 0
 	let side = 1, stirAt = END + 1.5
 	const hand: Point = { x: 3, y: 1, z: 3 }, target: Point = { x: 3, y: 1, z: 3 }
 	let grip = 0
@@ -154,9 +165,9 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			const lift = project.toy == "artery" || project.toy == "beads" ? 0.72 : project.toy == "chest" ? 0.05 : project.toy == "sheet" ? 0.15 : 0.35
 			const closer = focus.toy.focus?.()
 			const p = closer ? flatten(x + closer.x, closer.y, z + closer.z) : flatten(x, size * lift, z)
-			return { ...p, scale: scale * (closer?.closer ?? 1), atX: wide ? width * 0.62 : width / 2, atY: wide ? height * 0.5 : room * 0.52 + 6 }
+			return { ...p, scale: scale * (closer?.closer ?? 1) * squeeze, atX: wide ? width * 0.62 : width / 2, atY: wide ? height * 0.5 : room * 0.52 + 6 }
 		}
-		if (close) return { ...flatten(hand.x, 0, hand.z), scale: Math.max(fit, ICON_SCALE * 0.98), atX: width / 2, atY: height * 0.42 }
+		if (zoom != 1) return { ...pan, scale: fit * zoom, atX: width / 2, atY: height / 2 - 40 }
 		// Everything in view, leaning a little towards the pointer.
 		const lean = pointer.seen && pointer.type == "mouse" && !still ? { x: pointer.x / width - 0.5, y: pointer.y / height - 0.5 } : { x: 0, y: 0 }
 		return { x: middle.x + lean.x * 2.4, y: middle.y + lean.y * 1.6, scale: fit, atX: width / 2, atY: height / 2 - 40 }
@@ -209,14 +220,18 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 	const overUi = (event: Event) => (event.target as Element).closest?.(".w-card, .w-bar, .w-bubble a")
 	const onDown = (event: PointerEvent) => {
 		lastInput = clock
-		if (T < END || direction < 0) { speed = 6; return }
+		const early = T < END || direction < 0
+		if (event.pointerType != "mouse") {
+			if (early) speed = 6
+			// Leave the edges of a phone to the system's own back gesture.
+			if (overUi(event) || !touch.count && (event.clientX < 20 || event.clientX > width - 20)) return
+			return touch.down(event, early)
+		}
+		if (early) { speed = 6; return }
 		Object.assign(pointer, { x: event.clientX, y: event.clientY, type: event.pointerType, seen: true })
 		dragged = false
 		if (overUi(event) || !event.isPrimary) return
-		// Leave the edges of a phone to the system's own back gesture.
-		if (event.pointerType != "mouse" && (event.clientX < 20 || event.clientX > width - 20)) return
 		down = { x: event.clientX, y: event.clientY, at: performance.now(), floor: false }
-		drift.x = drift.y = 0
 		if (focus) {
 			const at = local(focus), { size } = focus
 			if (Math.abs(at.x) < size * 1.5 && at.y > -size * 1.4 && at.y < size * 2.3) { held = true; focus.toy.press?.(at) }
@@ -224,41 +239,168 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		} else down.floor = !(event.target as Element).closest?.(".w-label")
 	}
 	const onMove = (event: PointerEvent) => {
-		const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y
+		if (event.pointerType != "mouse") { lastInput = clock; return touch.move(event, T < END || direction < 0) }
 		Object.assign(pointer, { x: event.clientX, y: event.clientY, type: event.pointerType, seen: true })
 		lastInput = clock
 		if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 8) dragged = true
 		if (T < END || focus) return
-		if (event.pointerType == "mouse") {
-			const floor = unflatten(offScreen(pointer))
-			target.x = floor.x; target.z = floor.z
-		} else if (down && dragged) {
-			// Like a trackpad: the hand moves with your thumb, but never under it.
-			close = true
-			const k = 1.3 / camera.scale, step = unflatten({ x: dx * k, y: dy * k })
-			target.x += step.x; target.z += step.z
-			drift.x = mix(drift.x, dx, 0.5); drift.y = mix(drift.y, dy, 0.5)
-			const p = flatten(target.x, 0, target.z)
-			Object.assign(target, unflatten({ x: clamp(p.x, bounds.left, bounds.right), y: clamp(p.y, bounds.top, bounds.bottom + 1) }))
-		}
+		const floor = unflatten(offScreen(pointer))
+		target.x = floor.x; target.z = floor.z
 	}
 	const onUp = (event: PointerEvent) => {
+		if (event.pointerType != "mouse") return touch.up(event)
 		if (!down) return
 		const { floor } = down, cancelled = event.type == "pointercancel"
 		down = null
 		if (held) { held = false; focus?.toy.release?.(); return refreshVerb() }
-		if (cancelled) return
-		if (focus) { if (floor && !dragged) actions.back(); return }
-		if (pointer.type == "mouse") return
-		if (!dragged) { if (floor) { close = false } return }
-		// A flick hops to the next box that way; a slow stop near one settles on it.
-		const fast = Math.hypot(drift.x, drift.y)
-		const from = flatten(target.x, 0, target.z)
-		if (fast > 7) reachFor(towards(from, drift))
-		else {
-			const nearest = closest(target)
-			if (nearest && Math.hypot(nearest.x - target.x, nearest.z - target.z) < 7) reachFor(nearest)
+		if (!cancelled && focus && floor && !dragged) actions.back()
+	}
+
+	// ---- touch: one finger is the hand, two are the camera
+	/** The hand sits just above the fingertip, so you can see it. On a toy it takes hold of exactly what you touch. */
+	const lift = () => !focus ? 40 : down?.floor ? 44 : 8
+	/** Where in the world the hand looks like it's at your finger. Raising it towards you doesn't move it on screen. */
+	const atFinger = ({ x, y }: Flat) => {
+		const spot = offScreen({ x, y: Math.max(y - lift(), 20) }), high = 1
+		return { ...unflatten({ x: spot.x, y: spot.y - flatten(0, high + 0.1, 0).y }), y: high }
+	}
+	const point = (finger: Flat) => {
+		Object.assign(pointer, { x: finger.x, y: finger.y, type: "touch", seen: true })
+		const { x, z } = atFinger(finger)
+		target.x = x; target.z = z
+	}
+	/** The box a finger is over, if any. */
+	const under = ({ x, y }: Flat, reach = 0.9) => {
+		const at = offScreen({ x, y: y - 20 })
+		let best: Plot | null = null, score = 1
+		for (const plot of plots) {
+			const far = Math.hypot(at.x - plot.flat.x, at.y - plot.flat.y + plot.size * 0.35) / (plot.size * reach)
+			if (far < score) { best = plot; score = far }
 		}
+		return best
+	}
+	const press = () => { pending = false; if (focus) { held = true; focus.toy.press?.(local(focus)) } }
+	const letGo = () => { if (held) { held = false; focus?.toy.release?.(); refreshVerb() } }
+	/** Keep the view over the boxes. */
+	const inBounds = (scale: number): Flat => {
+		const clampTo = (value: number, low: number, high: number) => low > high ? (low + high) / 2 : clamp(value, low, high)
+		const across = width / 2 / scale, up = (height / 2 - 40) / scale, below = (height / 2 + 40 - 70) / scale
+		return { x: clampTo(pan.x, bounds.left - 1 + across, bounds.right + 1 - across), y: clampTo(pan.y, bounds.top - 1 + up, bounds.bottom + 2 - below) }
+	}
+	const MOST = 2.6
+	const zoomTo = (to: number, at?: Flat) => {
+		if (at) { const spot = offScreen(at), scale = fit * to; pan.x = spot.x - (at.x - width / 2) / scale; pan.y = spot.y - (at.y - height / 2 + 40) / scale }
+		zoom = to; coast.x = coast.y = 0
+		if (zoom != 1) Object.assign(pan, inBounds(fit * zoom))
+		brisk = clock + 0.7; lastInput = clock
+	}
+	let anchor: Flat = { x: 0, y: 0 }, zoomFrom = 1, raw = 1
+
+	const touch = createTouch({
+		begin(finger) {
+			lesson = -1; lessons = 9
+			before = { x: target.x, z: target.z }
+			coast.x = coast.y = 0
+			fresh = true
+			Object.assign(pointer, { x: finger.x, y: finger.y, type: "touch", seen: true })
+			pending = false
+			if (focus) {
+				const at = local(focus), { size, project: { toy } } = focus
+				const onToy = Math.abs(at.x) < size * (toy == "beads" ? 1.5 : 1.15) && at.y > -size * 1.05 && at.y < size * (toy == "beads" || toy == "artery" ? 2.3 : 1.75)
+				down = { x: finger.x, y: finger.y, at: finger.since, floor: !onToy }
+				// Wait a moment before working the toy, in case this is the start of a pinch.
+				pending = onToy && clock > calm
+			}
+			point(finger)
+		},
+		move(finger) {
+			point(finger)
+			if (pending && finger.moved > 6) press()
+		},
+		end(finger, tap, speed) {
+			const started = down
+			swallow = performance.now() + 700
+			if (pending) press()
+			down = null
+			if (held) { letGo(); return reachFor(focus) }
+			const across = finger.x - finger.from.x, along = finger.y - finger.from.y
+			if (focus) {
+				if (tap && started?.floor) return actions.back()
+				reachFor(focus)
+				if (started?.floor && Math.abs(across) > 60 && Math.abs(across) > Math.abs(along) * 1.6) actions.go(plots[(plots.indexOf(focus) + (across < 0 ? 1 : plots.length - 1)) % plots.length].project.id)
+				return
+			}
+			if (tap) {
+				const label = finger.on.closest(".w-label"), plot = plots.find(({ button }) => button == label)
+				if (plot) return actions.go(plot.project.id)
+				const twice = clock - tapped.at < 0.35 && Math.hypot(finger.x - tapped.x, finger.y - tapped.y) < 40
+				tapped = { x: finger.x, y: finger.y, at: twice ? -1 : clock }
+				if (twice) return zoomTo(zoom > 1 ? 1 : 1.9, finger)
+				const home = onScreen({ x: 0, y: -2 })
+				if (Math.hypot(finger.x - home.x, finger.y - home.y) < camera.scale * 3) { poked = clock; buzz(); Object.assign(target, before) }
+				return
+			}
+			// Carry on a little the way it was going, and settle on a box if there's one there.
+			const fast = Math.hypot(speed.x, speed.y) > 300 && !still, ahead = { x: finger.x + (fast ? speed.x * 0.2 : 0), y: finger.y + (fast ? speed.y * 0.2 : 0) }
+			ahead.x = clamp(ahead.x, 24, width - 24); ahead.y = clamp(ahead.y, 60, height - 60)
+			const box = under(ahead, 1.15)
+			if (box) reachFor(box)
+			else if (fast) point(ahead)
+		},
+		cancel(_, quick) {
+			pending = false; down = null
+			letGo()
+			if (focus) reachFor(focus)
+			else if (quick) Object.assign(target, before)
+		},
+		pinch(middle, ratio, first) {
+			lastInput = clock; lesson = -1; lessons = 9
+			glued = true
+			if (first) { zoomFrom = camera.scale / fit; anchor = offScreen(middle); coast.x = coast.y = 0; raw = 1 }
+			raw = ratio
+			const limit = (value: number, low: number, high: number) => { const kept = clamp(value, low, high); return kept * Math.exp(stretch(Math.log(value / kept), 0.35)) }
+			if (focus) { squeeze = limit(ratio, 0.75, 1.5); return }
+			zoom = limit(zoomFrom * ratio, 1, MOST)
+			// Whatever was between your fingers stays between them.
+			const scale = fit * zoom
+			pan.x = anchor.x - (middle.x - width / 2) / scale; pan.y = anchor.y - (middle.y - height / 2 + 40) / scale
+			const kept = inBounds(scale)
+			pan.x = kept.x + stretch((pan.x - kept.x) * scale, width) / scale
+			pan.y = kept.y + stretch((pan.y - kept.y) * scale, width) / scale
+		},
+		pinched(speed) {
+			glued = false; brisk = clock + 0.9
+			swallow = performance.now() + 700
+			if (focus) { squeeze = 1; if (raw < 0.8) actions.back(); return }
+			const scale = fit * zoom
+			if (!still) { coast.x = -speed.x / scale; coast.y = -speed.y / scale }
+			zoom = zoom < 1.08 ? 1 : Math.min(zoom, MOST)
+		},
+	})
+	/** Every frame: carry on sliding, and move along when the hand is held at the edge. */
+	const moveView = (dt: number) => {
+		if (glued || focus || zoom == 1) return
+		const { finger } = touch, scale = fit * zoom
+		if (finger && finger.moved > 14) {
+			const push = (at: number, end: number) => clamp((48 - at) / 48) - clamp((48 - (end - at)) / 48)
+			coast.x = -push(finger.x, width) * 420 / scale; coast.y = -push(finger.y - 40, height - 110) * 420 / scale
+		} else { const slow = Math.exp(-dt / 0.325); coast.x *= slow; coast.y *= slow }
+		pan.x += coast.x * dt; pan.y += coast.y * dt
+		const kept = inBounds(scale)
+		pan.x = ease(pan.x, kept.x, still ? 60 : 12, dt); pan.y = ease(pan.y, kept.y, still ? 60 : 12, dt)
+	}
+	/** Pats the page where a thumb would be. */
+	const teach = () => {
+		if (!coarse || still || focus || T < END || direction < 0 || touch.count || pointer.seen) return
+		if (lesson < 0) {
+			if (lessons < 2 && clock > lessonAt) { lesson = clock; lessons++ }
+			return
+		}
+		const t = clock - lesson, spot = atFinger({ x: width * 0.68, y: height * 0.8 })
+		if (t > 2.7) { lesson = -1; lessonAt = clock + 6; const p = front(plots[0]); target.x = p.x; target.z = p.z; return }
+		target.x = spot.x; target.z = spot.z
+		for (const at of [1.05, 1.5]) { const u = (t - at) / 0.85; if (u > 0 && u < 1) g.pool(spot.x, spot.z, 1 + 4 * smooth(u), 1.6, GOLD, { alpha: 1 - u }) }
+		return { ...spot, y: 1.1 + (t > 0.7 && t < 1.7 ? Math.max(0, Math.sin((t - 0.825) / 0.45 * Math.PI * 2 + Math.PI / 2)) * 1.3 : 0) }
 	}
 	const local = (plot: Plot): Flat => {
 		const at = offScreen(pointer)
@@ -304,12 +446,14 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		const act = card.querySelector(".w-act")
 		if (act && focus && act.textContent != focus.toy.verb()) act.textContent = focus.toy.verb()
 	}
-	const onResize = () => { layout(); if (T >= END) takeBar(); wake() }
+	const onResize = () => { layout(); zoom = 1; if (near && !focus) reachFor(near); if (T >= END) takeBar(); wake() }
 	const onVisible = () => { if (!document.hidden) wake() }
 
-	backButton.addEventListener("click", () => actions.back())
+	backButton.addEventListener("click", () => zoom > 1 && !focus ? zoomTo(1) : actions.back())
 	listButton.addEventListener("click", () => actions.list())
-	nextButton.addEventListener("click", () => actions.go(plots[(focus ? plots.indexOf(focus) + 1 : 0) % plots.length].project.id))
+	nextButton.addEventListener("click", () => { if (focus) actions.go(plots[(plots.indexOf(focus) + 1) % plots.length].project.id); else if (near) actions.go(near.project.id) })
+	// Safari has its own pinch, which would fight ours.
+	root.addEventListener("gesturestart", event => event.preventDefault())
 	root.addEventListener("pointerdown", onDown)
 	root.addEventListener("contextmenu", event => { if (!overUi(event)) event.preventDefault() })
 
@@ -417,11 +561,13 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		const p = onScreen(flatten(hand.x, 1, hand.z)), home = onScreen({ x: 0, y: -2 })
 		const far = Math.hypot(p.x - home.x, p.y - home.y) || 1
 		const look = T < END ? { x: 0, y: 0.1 } : { x: (p.x - home.x) / Math.max(far, 60), y: -(p.y - home.y) / Math.max(far, 60) }
-		const body = faced(new M().t(0, mix(0.6, 2.75, up) + sway, 0)).ry(look.x * 0.45).rz(-look.x * 0.06)
+		// Poke it and it ducks, then stares.
+		const since = clock - poked, duck = since < 0.5 ? Math.sin(since / 0.5 * Math.PI) : 0
+		const body = faced(new M().t(0, mix(0.6, 2.75, up) + sway - duck * 1.1, 0)).ry(look.x * 0.45).rz(-look.x * 0.06)
 		const blink = clock > blinkAt && clock < blinkAt + 0.13 ? 0.1 : 1
 		if (clock > blinkAt + 0.13) blinkAt = clock + 2 + Math.random() * 4
-		wide = ease(wide, focus || near ? 1 : 0, 8, 1 / 60)
-		drawHead(g, body, { up, clock: still ? 0 : clock, look, open: blink * mix(0.78, 0.94, wide), wide })
+		wide = ease(wide, focus || near || since < 1.6 ? 1 : 0, 8, 1 / 60)
+		drawHead(g, body, { up, clock: still ? 0 : clock, look, open: since < 0.42 ? 0.12 : blink * mix(0.78, 0.94, wide), wide })
 	}
 
 	const reachOut = () => {
@@ -513,7 +659,12 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		const ready = T >= END && direction >= 0
 		labels.classList.toggle("w-on", ready && !focus)
 		if (ready && !focus) for (const { button, flat, size } of plots) {
-			const p = onScreen(flat), w = Math.max(56, size * camera.scale * 1.45), h = size * camera.scale * 1.72
+			const p = onScreen(flat)
+			// Zoomed in, a box that's out of sight takes its name with it.
+			const away = p.x < -8 || p.x > width + 8 || p.y < -8 || p.y > height + 8
+			button.style.visibility = away ? "hidden" : ""
+			if (away) continue
+			const w = Math.max(56, size * camera.scale * 1.45), h = size * camera.scale * 1.72
 			button.style.width = `${w}px`
 			button.style.height = `${h}px`
 			button.style.transform = `translate(${Math.round(p.x - w / 2)}px, ${Math.round(p.y - h * 0.7)}px)`
@@ -543,8 +694,9 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		T = clamp(T + direction * dt * speed, 0, END)
 		if (T >= END) speed = 1
 
-		const want = wanted(), rate = still ? 60 : close && !focus ? 9 : 4.6
-		for (const key of ["x", "y", "scale", "atX", "atY"] as const) view[key] = ease(view[key], want[key], rate, dt)
+		moveView(dt)
+		const want = wanted(), rate = still ? 60 : clock < brisk || zoom != 1 ? 14 : 4.6
+		for (const key of ["x", "y", "scale", "atX", "atY"] as const) view[key] = glued ? want[key] : ease(view[key], want[key], rate, dt)
 		const out = still && direction > 0 ? 1 : smooth(span(T, SPLIT + 0.5, 1.15))
 		if (out < 1) {
 			const box = icon.getBoundingClientRect(), frameBox = root.getBoundingClientRect()
@@ -554,7 +706,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 
 		if (T >= END && !focus) {
 			const nearest = closest(target)
-			near = Math.hypot(nearest.x + nearest.size * 0.3 - target.x, nearest.z + nearest.size * 0.3 - target.z) < nearest.size * 1.25 ? nearest : null
+			near = touch.finger ? under(touch.finger) : Math.hypot(nearest.x + nearest.size * 0.3 - target.x, nearest.z + nearest.size * 0.3 - target.z) < nearest.size * 1.25 ? nearest : null
 			// Going back the way you came reels the arm in.
 			const seen = near ? route.indexOf(near) : -1
 			if (seen >= 0) route.length = seen + 1
@@ -570,9 +722,32 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		drawBar()
 		drawHome()
 		const hold = drawPlots(dt)
-		const goal = hold ?? { ...target, y: near || focus ? 1.15 : 0.8 }
+		const { finger } = touch
+		// If it isn't a pinch by now, it's a press.
+		if (pending && finger && performance.now() - finger.since > 90) press()
+		if (finger) point(finger)
+		const shown = teach(), goal = shown ?? hold ?? { ...target, y: near || focus ? 1.15 : 0.8 }
 		const pace = still ? 60 : held ? 22 : focus ? 7 : 11
-		hand.x = ease(hand.x, goal.x, pace, dt); hand.y = ease(hand.y, goal.y, pace, dt); hand.z = ease(hand.z, goal.z, pace, dt)
+		// Over a box, hold the hand up in front of it.
+		raised = ease(raised, finger ? focus ? focus.size * 1.5 : near ? near.size * 1.25 : 0 : 0, 16, dt)
+		if (finger) {
+			const at = atFinger(finger)
+			at.x += raised * 0.5417; at.y += raised * 0.6428; at.z += raised * 0.5417
+			for (const key of ["x", "y", "z"] as const) {
+				if (fresh) gap[key] = hand[key] - at[key]
+				// Exactly where the finger is, except for catching up at the start.
+				gap[key] *= still ? 0 : Math.exp(-dt / 0.07)
+				hand[key] = at[key] + gap[key]
+			}
+			fresh = false
+		} else { hand.x = ease(hand.x, goal.x, pace, dt); hand.y = ease(hand.y, goal.y, pace, dt); hand.z = ease(hand.z, goal.z, pace, dt) }
+		// The bar at the bottom says what it will do.
+		if (!focus) {
+			const out = zoom > 1 ? "back" : "close"
+			if (backButton.textContent != out) backButton.textContent = out
+			nextButton.hidden = !coarse || !near || T < END || direction < 0
+			if (nextButton.textContent != "open") nextButton.textContent = "open"
+		} else if (nextButton.textContent != "next") nextButton.textContent = "next"
 		drawCreature()
 		reachOut()
 		g.draw(camera)
@@ -582,7 +757,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 
 		if (!hinted && T >= END && clock - lastInput > 3.5 && !focus) {
 			hinted = true
-			hint.textContent = matchMedia("(hover: none)").matches ? "Drag to reach. Tap to open." : "Move. Click. Pull things. Or use the arrow keys."
+			hint.textContent = coarse ? "Drag the hand. Tap a box. Pinch to zoom." : "Move. Click. Pull things. Or use the arrow keys."
 			hint.classList.add("w-on")
 		} else if (hinted && clock - lastInput < 0.2) hint.classList.remove("w-on")
 
@@ -599,7 +774,8 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			closed?.(); closed = null
 			T = instant || still ? END : 0
 			direction = 1; speed = quick ? 1.9 : 1
-			focus = near = null; route = []; close = held = false; card.hidden = true
+			focus = near = null; route = []; held = pending = glued = false; zoom = squeeze = 1; card.hidden = true
+			touch.clear(); pointer.seen = false; lessons = 0; lesson = -1; lessonAt = clock + 3.4
 			Object.assign(view, wanted())
 			// Start by reaching for the first box, so there's something to follow.
 			reachFor(plots[0])
@@ -624,8 +800,10 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 			const plot = project ? plots.find(({ project: { id } }) => id == (project.parent ?? project.id)) ?? null : null
 			const before = focus
 			if (plot != before) before?.toy.reset?.()
-			held = false
+			held = pending = false
 			focus = plot
+			squeeze = 1; calm = clock + 0.35
+			if (plot) { zoom = 1; lesson = -1; lessons = 9 }
 			sayUntil = 0
 			hint.classList.remove("w-on")
 			backButton.textContent = plot ? "back" : "close"
@@ -647,6 +825,7 @@ export function createWorld(root: HTMLElement, icon: HTMLElement, data: WorldDat
 		},
 		close() {
 			focus?.toy.reset?.()
+			touch.clear(); zoom = squeeze = 1; glued = pending = false
 			focus = near = null; card.hidden = true; held = false
 			hint.classList.remove("w-on")
 			direction = -1; speed = 2.3

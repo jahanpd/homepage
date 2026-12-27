@@ -22,7 +22,7 @@ The page starts as the icon, with something living in it. Clicking opens the box
 - `landing.ts`: the creature before the click, drawn in the icon's own colours. It opens with a pair of forceps falling out and being stolen back, then `ACTS` lists the smaller things it does.
 - `creature.ts`: the same creature once the box is open, and in the essay figures. Its colours are in `flesh.ts`, shared with `landing.ts`.
 - `start.ts`: loads the world and ties each step to the browser's history. `/#sig` and the other ids link straight to a project.
-- `world.ts`: the opening, camera, arm and controls. `toys.ts`: what each box does. `gl.ts` and `box.ts`: a small WebGL renderer and the icon in 3D. No 3D library.
+- `world.ts`: the opening, camera, arm and controls. `touch.ts`: tells a tap from a drag from a pinch. One finger is always the hand, and two are always the camera. `toys.ts`: what each box does. `gl.ts` and `box.ts`: a small WebGL renderer and the icon in 3D. No 3D library.
 
 A nested project only gets its own drawer if the chest in `toys.ts` has one for it. Without JavaScript or WebGL, the page is the icon and the list.
 

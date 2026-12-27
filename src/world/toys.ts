@@ -142,7 +142,8 @@ function heavy({ say, buzz }: Host, { colors }: Project): Toy {
 function drawers({ say, buzz }: Host, { colors: [main, pale, accent] }: Project): Toy {
 	const names = ["History", "Examination", "Management"]
 	const out = names.map(() => ({ at: 0, speed: 0 })), rattle = [0, 0, 0]
-	let done = 0, height = 1, step = 1
+	let done = 0, height = 1, step = 1, grab = -1, drawn = 0
+	const reach = (i: number) => 1.05 + i * 0.85
 	const open = (i: number) => {
 		if (i < done) return say(`${names[i]}. Done.`)
 		if (i > done) { rattle[i] = 1; return say(`${names[done]} first.`) }
@@ -155,10 +156,23 @@ function drawers({ say, buzz }: Host, { colors: [main, pale, accent] }: Project)
 		act: () => { if (done < 3) open(done); else { done = 0; say("Next patient.") } },
 		press: at => {
 			const distances = out.map((drawer, i) => near(at, seen(0, height - step * (i + 0.5), step * 1.6 + drawer.at * (1.05 + i * 0.85))))
-			open(distances.indexOf(Math.min(...distances)))
+			const i = distances.indexOf(Math.min(...distances))
+			drawn = 0
+			// The right one comes with you. The others won't budge.
+			if (i == done) { grab = i; buzz() } else open(i)
 		},
-		reset: () => { done = 0 },
-		draw({ g, m, size, dt, time, still }) {
+		release() {
+			// Pulled far enough, or just tapped.
+			if (grab >= 0 && (drawn > 0.3 || Math.abs(drawn) < 0.06)) open(grab)
+			grab = -1
+		},
+		reset: () => { done = 0; grab = -1 },
+		draw({ g, m, size, dt, time, still, held, pull }) {
+			if (grab >= 0 && held) {
+				// Drawers slide down and to the left.
+				drawn = (-pull.x * 0.7071 - pull.y * 0.4545) / 0.7066 / reach(grab)
+				Object.assign(out[grab], { at: clamp(drawn, 0, 1.08), speed: 0 })
+			}
 			height = size * 1.02; step = height / 3
 			g.cube(m.t(0, height / 2, 0).s(size, height, size), main, -0.12)
 			g.cube(m.t(0, height + 0.06, 0).s(size * 1.05, 0.14, size * 1.05), pale)
@@ -166,7 +180,7 @@ function drawers({ say, buzz }: Host, { colors: [main, pale, accent] }: Project)
 			names.forEach((_, i) => {
 				rattle[i] = ease(rattle[i], 0, 5, dt)
 				const jiggle = still ? 0 : Math.sin(time * 50) * rattle[i] * 0.09
-				const pulled = spring(out[i], i < done ? 1 : 0, dt, 130, 14) * (1.05 + i * 0.85) + jiggle + rattle[i] * 0.12
+				const pulled = (i == grab && held ? out[i].at : spring(out[i], i < done ? 1 : 0, dt, 130, 14)) * (1.05 + i * 0.85) + jiggle + rattle[i] * 0.12
 				const y = height - step * (i + 0.5), front = size / 2 + pulled
 				const d = m.t(0, y, front)
 				if (pulled > 0.1) {
