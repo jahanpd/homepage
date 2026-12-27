@@ -1,0 +1,58 @@
+/* The world inside the box. See src/world/world.ts. */
+.boxed, .boxed body { overflow: hidden; overscroll-behavior: none; }
+body > nav { transition: transform 0.3s ease-in; }
+.boxed:not(.closing) body > nav { transform: translateY(-100%); }
+.boxed main > * { visibility: hidden; }
+#world { position: fixed; inset: 0; z-index: 20; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; color: #1c134f; }
+#world[hidden] { display: none; }
+/* The icon's ground is a hair off white. */
+#icon, #idle { filter: brightness(1.02); }
+#world canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#world button, #world a { touch-action: manipulation; cursor: pointer; }
+#world :focus-visible { outline: 3px solid #0d9488; outline-offset: 3px; }
+#world h2:focus { outline: none; }
+.w-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.w-labels { visibility: hidden; opacity: 0; transition: opacity 0.25s; }
+.w-labels.w-on { visibility: visible; opacity: 1; }
+.w-label { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; justify-content: center; border-radius: 0.75rem; }
+.w-label span { flex: none; max-width: 7.75rem; padding: 0.2rem 0.5rem; background: #fff; border-radius: 0.25rem; font: 0.75rem/1.25 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-align: center; transition: background 0.15s, color 0.15s; }
+.w-label:hover span, .w-label.w-near span, .w-label:focus-visible span { background: #1c134f; color: #fff; }
+
+.w-card { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); max-width: 26rem; margin: 0 auto; padding: 1rem 1.1rem 1.1rem; background: #fff; border-radius: 0.5rem; border-top: 6px solid var(--main); user-select: text; -webkit-user-select: text; touch-action: pan-y; }
+.w-card[hidden] { display: none; }
+.w-card h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 650; text-wrap: balance; }
+.w-card p { margin-top: 0.35rem; line-height: 1.5; color: #334155; text-wrap: pretty; }
+.w-card ul { margin-top: 0.4rem; }
+.w-card li a { display: flex; align-items: center; min-height: 2.75rem; color: #0f766e; text-decoration: underline; text-underline-offset: 0.2em; line-height: 1.3; }
+.w-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
+.w-row > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0 0.7rem; border-radius: 0.375rem; font-weight: 600; text-align: center; }
+.w-go { background: #1c134f; color: #fff; }
+.w-go:hover { background: #2f2380; }
+.w-act { border: 2px solid #1c134f; }
+.w-act:hover { background: #fff3d6; }
+
+.w-bubble { position: absolute; left: 0; top: 0; max-width: min(18rem, calc(100% - 1.5rem)); padding: 0.45rem 0.8rem; background: #1c134f; color: #fff; border-radius: 0.5rem; font: 0.875rem/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; opacity: 0; visibility: hidden; transition: opacity 0.15s; }
+.w-bubble.w-on { opacity: 1; visibility: visible; }
+.w-bubble a { text-decoration: underline; text-underline-offset: 0.2em; }
+.w-hint { position: absolute; left: 1rem; right: 1rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); text-align: center; font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+.w-hint.w-on { opacity: 1; }
+.w-bar { position: absolute; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; pointer-events: none; }
+.w-bar button { pointer-events: auto; min-width: 4.5rem; min-height: 2.75rem; padding: 0 1rem; background: #fff; border-radius: 0.375rem; font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+.w-bar button[hidden] { display: block; visibility: hidden; }
+.w-bar button:hover { background: #1c134f; color: #fff; }
+.closing .w-bar { visibility: hidden; }
+
+@media (min-width: 761px) {
+	.w-label span { max-width: 12rem; white-space: nowrap; }
+	.w-card { left: 2rem; right: auto; bottom: 5.5rem; width: 24rem; }
+	.w-bar { left: 2rem; right: 2rem; bottom: 1.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.w-card.w-in { animation: w-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+	@keyframes w-in { from { transform: translateY(1.5rem); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+	#world:not([hidden]) { animation: w-fade 0.2s; }
+	@keyframes w-fade { from { opacity: 0; } }
+}

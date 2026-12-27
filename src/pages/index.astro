@@ -1,9 +1,86 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { getProjects } from '../world/projects';
+import { getZKGraph } from '../lib/zkGraph';
+import '../world/world.css';
+import zklist from '../assetts/zklist.json';
+import bloglist from '../assetts/bloglist.json';
+import first from '../assetts/my_citations.json';
+import other from '../assetts/other_citations.json';
+
+const projects = getProjects({ notes: Object.keys(zklist).length, papers: first.length + other.length });
+const essays = Object.entries(bloglist).map(([file, [title]]) => ({ title, href: `/blog/${file}` }));
+// The most linked note and the ones around it, for the beads.
+const { notes, links } = getZKGraph();
+const linked = (i: number) => links.filter(link => link.includes(i)).flat().filter(j => j != i);
+const cluster = [notes.map((_, i) => i).sort((a, b) => linked(b).length - linked(a).length)[0]];
+for (let i = 0; i < cluster.length && cluster.length < 26; i++) for (const j of linked(cluster[i])) if (!cluster.includes(j) && cluster.length < 26) cluster.push(j);
+const toys = {
+	notes: cluster.map(i => ({ id: notes[i].id, title: notes[i].title })),
+	links: links.filter(pair => pair.every(i => cluster.includes(i))).map(pair => pair.map(i => cluster.indexOf(i))),
+	papers: first.length + other.length,
+};
+const top = projects.filter(project => !project.parent);
+const children = (id: string) => projects.filter(project => project.parent == id);
 ---
 
 <Layout title="Jahan C. Penny-Dimri">
-    <main class="flex justify-center">
-	<img src="/caicon.webp" alt="jcpd.xyz logo">
+	<main>
+		<section id="home" class="stage" aria-label="A puzzle box">
+			<a id="box" class="box" href="#list" aria-label="Go to the list of projects">
+				<img id="icon" src="/caicon.webp" width="200" height="200" fetchpriority="high" alt="An orange and navy puzzle box in two halves.">
+				<canvas id="idle" width="340" height="330" aria-hidden="true" hidden></canvas>
+			</a>
+			<p class="aside">
+				<a href="#list">or just read the list</a>
+				<button id="shh" type="button" aria-pressed="false" hidden>shh</button>
+			</p>
+		</section>
+
+		<section id="list" class="list" aria-label="What I'm working on">
+			<p>I'm Jahan, a surgical registrar in Geelong. I also do machine learning research, and make things. These are the things.</p>
+			<ul>
+				{top.map(project => (
+					<li id={project.id} class:list={{ big: project.big }}>
+						<h2>{project.href ? <a href={project.href}>{project.name}</a> : project.name}</h2>
+						<p>{project.text}</p>
+						{children(project.id).length > 0 && (
+							<ul>
+								{children(project.id).map(child => (
+									<li id={child.id}><h3><a href={child.href}>{child.name}</a></h3><p>{child.text}</p></li>
+								))}
+							</ul>
+						)}
+					</li>
+				))}
+			</ul>
+		</section>
 	</main>
+	<div id="world" hidden></div>
+	<script type="application/json" id="world-data" set:html={JSON.stringify({ projects, essays, toys }).replace(/</g, "\\u003c")} />
 </Layout>
+
+<style>
+	.stage { min-height: 76svh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+	.box { position: relative; display: block; width: 200px; height: 200px; border-radius: 1rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+	.box:focus-visible { outline: 3px solid #0d9488; outline-offset: 1.5rem; }
+	/* The icon sits at 70,70 on the 340x330 canvas. */
+	#idle { position: absolute; left: -70px; top: -70px; max-width: none; pointer-events: none; }
+	.aside { display: flex; gap: 1.25rem; align-items: center; margin-top: 1.75rem; font: 0.8125rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #64748b; }
+	.aside a, .aside button { min-height: 2.75rem; display: inline-flex; align-items: center; cursor: pointer; }
+	.aside [hidden] { display: none; }
+	.aside a:hover, .aside button:hover { color: #0f766e; text-decoration: underline; text-underline-offset: 0.25em; }
+	.list { max-width: 36rem; margin: 0 auto; padding: 0 1.5rem 6rem; line-height: 1.6; color: #1e293b; }
+	.list > p { padding-bottom: 1.75rem; }
+	.list li { padding-bottom: 1.25rem; }
+	.list h2, .list h3 { font-weight: 600; }
+	.list .big h2 { font-size: 1.25rem; }
+	.list a { color: #0f766e; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+	.list a:hover { text-decoration-thickness: 2px; }
+	.list ul ul { margin-top: 0.75rem; padding-left: 1rem; border-left: 2px solid #ffc94a; }
+	.list ul ul li:last-child { padding-bottom: 0; }
+</style>
+
+<script>
+	import '../world/start';
+</script>

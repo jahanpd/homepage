@@ -14,6 +14,17 @@ npm run build    # output in dist/
 
 `pnpm install` works too. If you change dependencies, update `pnpm-lock.yaml` with pnpm.
 
+## The homepage
+
+The page starts as the icon, with something living in it. Clicking opens the box into a small world with one box per project. Everything is in `src/world/`:
+
+- `projects.ts`: **the only file to edit to add or change a project.** One entry makes the box, its card and its line in the plain list. `big` makes it larger, `parent` nests it under another project in the list, and `toy` picks what happens when it opens (leave it out for a simple lid). The first entries sit nearest the start.
+- `landing.ts`: the creature before the click, drawn from the icon's own pixels.
+- `start.ts`: loads the world and ties each step to the browser's history. `/#sig` and the other ids link straight to a project.
+- `world.ts`: the opening, camera, arm and controls. `toys.ts`: what each box does. `gl.ts` and `box.ts`: a small WebGL renderer and the icon in 3D. No 3D library.
+
+A nested project only gets its own drawer if the chest in `toys.ts` has one for it. Without JavaScript or WebGL, the page is the icon and the list.
+
 ## Publish notes
 
 Notes are written in Emacs, in `~/org-roam/zk` and `~/org-roam/blog`. In Emacs, run:
