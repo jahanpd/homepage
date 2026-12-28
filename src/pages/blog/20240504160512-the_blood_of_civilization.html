@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+<!-- 2026-12-28 Mon 22:35 -->
+<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The blood of civilization</title>
+<meta name="author" content="Jahan PD" />
+<meta name="generator" content="Org Mode" />
+<link rel="icon" type="image/svg+xml" href="/caicon.ico" />
+<style>
+  #content { max-width: 500px; margin: auto; }
+
+body {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    max-width: 500px;
+    padding: 25px;
+}
+.outline-2 {
+}
+
+  .title  { text-align: left;
+             margin-bottom: .2em; }
+
+  .subtitle { text-align: center;
+              font-size: medium;
+              font-weight: bold;
+              margin-top:0; }
+
+  .todo   { font-family: monospace; color: red; }
+  .done   { font-family: monospace; color: green; }
+  .priority { font-family: monospace; color: orange; }
+  .tag    { background-color: #eee; font-family: monospace;
+            padding: 2px; font-size: 80%; font-weight: normal; }
+  .timestamp { color: #bebebe; }
+  .timestamp-kwd { color: #5f9ea0; }
+  .org-right  { margin-left: auto; margin-right: 0px;  text-align: right; }
+  .org-left   { margin-left: 0px;  margin-right: auto; text-align: left; }
+  .org-center { margin-left: auto; margin-right: auto; text-align: center; }
+  .underline { text-decoration: underline; }
+  #postamble p, #preamble p { font-size: 90%; max-width: 60em; margin: auto;}
+  .status { padding-top: 50px;}
+  p.verse { margin-left: 3%; }
+  pre {
+    border: 1px solid #e6e6e6;
+    border-radius: 3px;
+    background-color: #f2f2f2;
+    padding: 8pt;
+    font-family: monospace;
+    overflow: auto;
+    margin: 1.2em;
+  }
+  pre.src {
+    position: relative;
+    overflow: auto;
+  }
+  pre.src:before {
+    display: none;
+    position: absolute;
+    top: -8px;
+    right: 12px;
+    padding: 3px;
+    color: #555;
+    background-color: #f2f2f299;
+  }
+  pre.src:hover:before { display: inline; margin-top: 14px;}
+  /* Languages per Org manual */
+  pre.src-asymptote:before { content: 'Asymptote'; }
+  pre.src-awk:before { content: 'Awk'; }
+  pre.src-authinfo::before { content: 'Authinfo'; }
+  pre.src-C:before { content: 'C'; }
+  /* pre.src-C++ doesn't work in CSS */
+  pre.src-clojure:before { content: 'Clojure'; }
+  pre.src-css:before { content: 'CSS'; }
+  pre.src-D:before { content: 'D'; }
+  pre.src-ditaa:before { content: 'ditaa'; }
+  pre.src-dot:before { content: 'Graphviz'; }
+  pre.src-calc:before { content: 'Emacs Calc'; }
+  pre.src-emacs-lisp:before { content: 'Emacs Lisp'; }
+  pre.src-fortran:before { content: 'Fortran'; }
+  pre.src-gnuplot:before { content: 'gnuplot'; }
+  pre.src-haskell:before { content: 'Haskell'; }
+  pre.src-hledger:before { content: 'hledger'; }
+  pre.src-java:before { content: 'Java'; }
+  pre.src-js:before { content: 'Javascript'; }
+  pre.src-latex:before { content: 'LaTeX'; }
+  pre.src-ledger:before { content: 'Ledger'; }
+  pre.src-lisp:before { content: 'Lisp'; }
+  pre.src-lilypond:before { content: 'Lilypond'; }
+  pre.src-lua:before { content: 'Lua'; }
+  pre.src-matlab:before { content: 'MATLAB'; }
+  pre.src-mscgen:before { content: 'Mscgen'; }
+  pre.src-ocaml:before { content: 'Objective Caml'; }
+  pre.src-octave:before { content: 'Octave'; }
+  pre.src-org:before { content: 'Org mode'; }
+  pre.src-oz:before { content: 'OZ'; }
+  pre.src-plantuml:before { content: 'Plantuml'; }
+  pre.src-processing:before { content: 'Processing.js'; }
+  pre.src-python:before { content: 'Python'; }
+  pre.src-R:before { content: 'R'; }
+  pre.src-ruby:before { content: 'Ruby'; }
+  pre.src-sass:before { content: 'Sass'; }
+  pre.src-scheme:before { content: 'Scheme'; }
+  pre.src-screen:before { content: 'Gnu Screen'; }
+  pre.src-sed:before { content: 'Sed'; }
+  pre.src-sh:before { content: 'shell'; }
+  pre.src-sql:before { content: 'SQL'; }
+  pre.src-sqlite:before { content: 'SQLite'; }
+  /* additional languages in org.el's org-babel-load-languages alist */
+  pre.src-forth:before { content: 'Forth'; }
+  pre.src-io:before { content: 'IO'; }
+  pre.src-J:before { content: 'J'; }
+  pre.src-makefile:before { content: 'Makefile'; }
+  pre.src-maxima:before { content: 'Maxima'; }
+  pre.src-perl:before { content: 'Perl'; }
+  pre.src-picolisp:before { content: 'Pico Lisp'; }
+  pre.src-scala:before { content: 'Scala'; }
+  pre.src-shell:before { content: 'Shell Script'; }
+  pre.src-ebnf2ps:before { content: 'ebfn2ps'; }
+  /* additional language identifiers per \"defun org-babel-execute\"
+       in ob-*.el */
+  pre.src-cpp:before  { content: 'C++'; }
+  pre.src-abc:before  { content: 'ABC'; }
+  pre.src-coq:before  { content: 'Coq'; }
+  pre.src-groovy:before  { content: 'Groovy'; }
+  /* additional language identifiers from org-babel-shell-names in
+     ob-shell.el: ob-shell is the only babel language using a lambda to put
+     the execution function name together. */
+  pre.src-bash:before  { content: 'bash'; }
+  pre.src-csh:before  { content: 'csh'; }
+  pre.src-ash:before  { content: 'ash'; }
+  pre.src-dash:before  { content: 'dash'; }
+  pre.src-ksh:before  { content: 'ksh'; }
+  pre.src-mksh:before  { content: 'mksh'; }
+  pre.src-posh:before  { content: 'posh'; }
+  /* Additional Emacs modes also supported by the LaTeX listings package */
+  pre.src-ada:before { content: 'Ada'; }
+  pre.src-asm:before { content: 'Assembler'; }
+  pre.src-caml:before { content: 'Caml'; }
+  pre.src-delphi:before { content: 'Delphi'; }
+  pre.src-html:before { content: 'HTML'; }
+  pre.src-idl:before { content: 'IDL'; }
+  pre.src-mercury:before { content: 'Mercury'; }
+  pre.src-metapost:before { content: 'MetaPost'; }
+  pre.src-modula-2:before { content: 'Modula-2'; }
+  pre.src-pascal:before { content: 'Pascal'; }
+  pre.src-ps:before { content: 'PostScript'; }
+  pre.src-prolog:before { content: 'Prolog'; }
+  pre.src-simula:before { content: 'Simula'; }
+  pre.src-tcl:before { content: 'tcl'; }
+  pre.src-tex:before { content: 'TeX'; }
+  pre.src-plain-tex:before { content: 'Plain TeX'; }
+  pre.src-verilog:before { content: 'Verilog'; }
+  pre.src-vhdl:before { content: 'VHDL'; }
+  pre.src-xml:before { content: 'XML'; }
+  pre.src-nxml:before { content: 'XML'; }
+  /* add a generic configuration mode; LaTeX export needs an additional
+     (add-to-list 'org-latex-listings-langs '(conf \" \")) in .emacs */
+  pre.src-conf:before { content: 'Configuration File'; }
+
+  table { border-collapse:collapse; }
+  caption.t-above { caption-side: top; }
+  caption.t-bottom { caption-side: bottom; }
+  td, th { vertical-align:top;  }
+  th.org-right  { text-align: center;  }
+  th.org-left   { text-align: center;   }
+  th.org-center { text-align: center; }
+  td.org-right  { text-align: right;  }
+  td.org-left   { text-align: left;   }
+  td.org-center { text-align: center; }
+  dt { font-weight: bold; }
+  .footpara { display: inline; }
+  .footdef  { margin-bottom: 1em; }
+  .figure { padding: 1em; }
+  .figure p { text-align: center; }
+  .equation-container {
+    display: table;
+    text-align: center;
+    width: 100%;
+  }
+  .equation {
+    vertical-align: middle;
+  }
+  .equation-label {
+    display: table-cell;
+    text-align: right;
+    vertical-align: middle;
+  }
+  .inlinetask {
+    padding: 10px;
+    border: 2px solid gray;
+    margin: 10px;
+    background: #ffffcc;
+  }
+  #org-div-home-and-up
+   { text-align: left; font-size: 100%; white-space: nowrap; }
+  textarea { overflow-x: auto; }
+  .linenr { font-size: smaller }
+  .code-highlighted { background-color: #ffff00; }
+  .org-info-js_info-navigation { border-style: none; }
+  #org-info-js_console-label
+    { font-size: 10px; font-weight: bold; white-space: nowrap; }
+  .org-info-js_search-highlight
+    { background-color: #ffff00; color: #000000; font-weight: bold; }
+  .org-svg { }
+  img{
+    width:100%;
+    max-width:500px;
+  }
+</style>
+</head>
+<body>
+<div id="org-div-home-and-up">
+ <a accesskey="h" href="/blogmap.html"> UP </a>
+ |
+ <a accesskey="H" href="/"> HOME </a>
+</div><div id="content" class="content">
+<h1 class="title">The blood of civilization</h1>
+<p>
+Civilizations are organisms that are born, grow, wither, and die.
+Their cells are us, the humble human being.  We group and form
+institutions and organizations (the organs). It is fun to think about
+the physiology of such a meta-creature. To map what we know about
+complex lifeforms at our scale onto a being that functions at a scale
+above. There are lots of places we could start but why not start with blood.
+</p>
+
+<p>
+The blood of a civilization is money. Many characteristics of blood
+map well to how money functions. Let us consider a few.
+</p>
+
+<ol class="org-ol">
+<li>The blood of one organism is (normally) not compatible with</li>
+</ol>
+<p>
+the blood of another. Broadly speaking, the local money of one
+civilization is not functional in another civilization without some
+kind of exchange.
+</p>
+
+<ol class="org-ol">
+<li>Blood carries vital nutrients to organs and cells</li>
+</ol>
+<p>
+allowing their proper function. In a similar sense, the money of a
+civilization provides essential capital (cf nutrients) to
+organizations or individuals to perform some (hopefully) valuable
+function <sup><a id="fnr.1" class="footref" href="#fn.1" role="doc-backlink">1</a></sup>.
+</p>
+
+<ol class="org-ol">
+<li>Blood doesn't just diffuse around the body. It is carried in a</li>
+</ol>
+<p>
+circulatory system. These vessels regulates the supply of oxygen
+and nutrients to the tissues that need it. Civilization has organs
+that operate similarly.  Our system of banks is one such organ where
+money can be issued as debt to borrowers. Another is government, who
+can redistribute money via taxation (or inflation).  Venture capital
+is another mechanism of allocating money to some valuable function.
+When an <b><b>organ</b></b>-ization with employees receives capital, it will
+distribute money to their employees (cells). This keeps the cells,
+organs, and the organism alive and healthy.
+</p>
+
+<p>
+I have to introduce a caveat. Reasoning by analogy has hard limits.
+The meta-creature of civilization likely resembles us as much as we
+resemble a cell. What we can say is that across all orders of live,
+some system of organs will regulate the distribution of nutrients and
+energy across the body. A unicellular organkkkkism will do it . We do it.
+It seems likely that even higher-order organisms will also regulate
+the flow of nutrients and energy. Money represents a fundamental unit
+of 'energy' that civilizations go to great effort to distribute
+effectively.
+</p>
+
+<p>
+With age, organisms develop diseases of the distribution system. Cells
+develop mitochondrial dysfunction and leaky organelles. Humans develop
+heart failure, atherosclerosis, and venous stasis. Civilizations
+develop problems with money and distribution.
+</p>
+
+<p>
+The average lifespan of a civilization is <a href="https://www.bbc.com/future/article/20190218-are-we-on-the-road-to-civilisation-collapse">336 years</a>. Leading causes of
+death include 'cardiovascular disease' and 'cancer.' Money is
+inflated, financial institutions are corrupted, wealth inequality
+increases beyond optimal, and cancers grow.
+</p>
+
+<p>
+We have never had a truly global civilization.  Modern Western
+democracy has come close, with the US dollar forming the monetary
+base. Followers of Ray Dalio with appreciate that the US dollar is
+losing its strength, and the global centre of power is shifting. The
+rise of a new money signals a new dominant civilization.
+</p>
+
+<p>
+Western money used to be gold, then it was fiat and a petrodollar.  An
+intriguing new (in civilizational timespans), albeit controversial,
+option has emerged: bitcoin. As a monetary base, like gold, it solves
+the problem of inflation - a leading cause of civilizational
+mortality <sup><a id="fnr.2" class="footref" href="#fn.2" role="doc-backlink">2</a></sup>.
+</p>
+
+<p>
+It is curious to think about what it would mean to run on a Bitcoin
+standard. It would represent the birth of a new civilization. Perhaps
+it's being born right now. But like all civilizations, it would still
+be susceptible to institutional corruption, cancers, and poor
+governance. The "bitcoin fixes this" meme is only true in the short
+term. All young civilisations are robust in the ways that matter.
+</p>
+
+<p>
+Thinking about the physiology of civilization is a way of
+understanding when our society is diseased. Whether it's actually
+possible for a cell to "understand" the physiology of the organism it
+forms is another question entirely&hellip;
+</p>
+<div id="footnotes">
+<h2 class="footnotes">Footnotes: </h2>
+<div id="text-footnotes">
+
+<div class="footdef"><sup><a id="fn.1" class="footnum" href="#fnr.1" role="doc-backlink">1</a></sup> <div class="footpara" role="doc-footnote"><p class="footpara">
+The temptation here is to say that cells (people) or organs
+(companies) that accumulate a lot of wealth are inherently more
+good. "See, they're rich, they must be good." Continuing our analogy,
+malignant cells and tumours consume more resources than normal
+cells. People and companies can be rich by being useful OR by being
+cancerous. It is important to try and diagnose and treat the cancers,
+while letting the healthy tissue flourish.
+</p></div></div>
+
+<div class="footdef"><sup><a id="fn.2" class="footnum" href="#fnr.2" role="doc-backlink">2</a></sup> <div class="footpara" role="doc-footnote"><p class="footpara">
+Not everyone thinks inflation is a problem. This is far from a
+settled science. My personal bias is that I do not agree with the
+argument that some inflation is good - incentivizing spending today.
+</p></div></div>
+
+
+</div>
+</div></div>
+<div id="postamble" class="status">
+<p class="author">Author: Jahan PD</p>
+<p class="date">Created: 2026-12-28 Mon 22:35</p>
+<p class="validation"><a href="https://validator.w3.org/check?uri=referer">Validate</a></p>
+</div>
+</body>
+</html>
