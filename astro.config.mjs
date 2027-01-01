@@ -16,7 +16,7 @@ export default defineConfig({
   // Keep the spaces between inline elements, such as the menu links.
   compressHTML: true,
 
-  site: 'https://jcpd.xyz',
+  site: 'https://www.jcpd.xyz',
 
   vite: {
     plugins: [tailwindcss()],

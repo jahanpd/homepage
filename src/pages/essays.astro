@@ -10,7 +10,7 @@ const essays = getEssays();
 	<main class="essays">
 		<header>
 			<h1>Essays</h1>
-			<p class="essay-meta">Things I think, at more length.</p>
+			<p class="essay-meta">Things I think, at more length. <a href="/rss.xml">RSS</a></p>
 		</header>
 		{essays.map(({ slug, title, href, date, minutes, opening, shape }) => (
 			<article>

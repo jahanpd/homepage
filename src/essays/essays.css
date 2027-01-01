@@ -7,6 +7,7 @@
 .essays { max-width: 76rem; margin: 0 auto; padding: 2.5rem 1.5rem 6rem; }
 .essays > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; }
 .essays h1 { font: 700 1.25rem/1.3 var(--mono); }
+.essays > header a { text-decoration: underline; text-underline-offset: 0.16em; }
 .essays article { position: relative; display: grid; align-items: center; row-gap: 0.75rem; margin-top: 1.5rem; }
 .essays .figure { height: 19rem; }
 .essays h2 { font: 700 clamp(2.25rem, 1.2rem + 4.2vw, 4.25rem)/1.02 var(--serif); letter-spacing: -0.022em; text-wrap: balance; }

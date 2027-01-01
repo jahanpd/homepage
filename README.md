@@ -34,6 +34,12 @@ Essays are written and published from Emacs like notes (below). `src/lib/essays.
 
 To add or change one, run `M-x publish-blog` in Emacs, then commit and push. Nothing is set up by hand for any essay: its address, date, reading time, opening lines and figure are all worked out from the published page each time the site is built. The figure is a town made from its paragraphs and sentences (`src/essays/figures.ts`).
 
+## RSS feed
+
+`/rss.xml` carries every essay in full. `src/pages/rss.xml.ts` makes it from the same published pages each time the site is built, so publishing an essay puts it in the feed.
+
+The dates in the feed are when each essay first went up, from `src/assetts/blogdates.json` (org id, then date). `M-x publish-blog` adds today's date there for any new essay and never changes one already written down. File names only say when an essay was started, which can be months earlier, and feed readers bury old dates. An essay missing from that file gets its file name's date. An essay is recognised by its org id, so retitling or editing one doesn't send it out again.
+
 ## Publish notes
 
 Notes are written in Emacs, in `~/org-roam/zk` and `~/org-roam/blog`. In Emacs, run:
